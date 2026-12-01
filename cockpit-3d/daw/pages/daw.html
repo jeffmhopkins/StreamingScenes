@@ -83,12 +83,13 @@ let shown = null;
 function clock() { return shown || dataClock(); }
 function blinkOn() { return Math.floor((clock().beats || 0) * 2) % 2 === 0; }
 // A drum track: one whose name says so (Drums, Kit, Perc, Percussion, Beat, Beats, 808 ...),
-// as whole words for kit, beat and perc so "Upbeat Pad" or "Percussive Keys" are not, or whose device
+// kit, beat and perc only at a word's start and not run on into more letters ("Perc2" and
+// "Beat_1" are drums, "Upbeat Pad" and "Percussive Keys" are not), or whose device
 // was in Bitwig's Drums category when the track was last selected.
 function isDrums(ti) {
   const t = D['track/' + ti] || {}, d = D.device || {}, name = t.name || '';
   if (t.selected && d.category) (/drum/i.test(d.category) ? drumDevices.add(name) : drumDevices.delete(name));
-  return /drum|\bkit\b|\bbeats?\b|\bperc(?:ussion|s)?\b|kick|snare|hats?\b|\b(?:808|909)\b/i.test(name) || drumDevices.has(name);
+  return /drum|breakbeat|\b(?:kit|beats?|perc(?:ussion|s)?)(?![a-z])|kick|snare|hats?\b|\b(?:808|909)\b/i.test(name) || drumDevices.has(name);
 }
 // The General MIDI drum map, in three lanes: kick (35, 36), snare, rim and clap (37 to 40),
 // and the rest (hats, toms, cymbals, percussion).
