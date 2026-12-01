@@ -13,9 +13,10 @@ row. A box centred in the strip, from nothing to the strip's width, lights the b
 centre out. The bar keeps its own place in the model, so no second model is needed (a
 second model costs a renderer full-screen layers of its own).
 
-It paints the strip amber on the placeholder atlas `textures/screens.jpg`, so the bar looks
-lit, as before, until a live source fills the strip. A file it has already changed (no bar
-left on `led_amber`) is left alone.
+It paints the strip amber on the placeholder atlas `textures/screens.jpg`, between bands of
+black BAR_GUARD pixels high, so the bar looks lit, as before, until a live source fills the
+strip. A model it has already changed (no bar left on `led_amber`) is left alone; the
+atlas is painted again either way.
 """
 import os
 import sys
@@ -28,6 +29,9 @@ from live_readouts import ATLAS_H, ATLAS_W, Gltf, parts  # noqa: E402
 # The strip on the 1920 x 1080 atlas: under the readouts' LED rows, over the soft keys'
 # strip (softkeys.KEY_STRIP), in the space right of the desk that nothing else maps.
 BAR_AT = (1280, 1016, 640, 32)
+# Black above and below the strip, so the atlas's smaller mip levels, which a distant bar
+# samples, don't blend in the LED rows over it or the soft keys under it.
+BAR_GUARD = 12
 AMBER = (255, 140, 13)   # led_amber's colour, (1.0, 0.55, 0.05)
 MIN_SPAN = 1.0           # m: the bar spans the bank; no other amber part comes near
 
@@ -73,16 +77,18 @@ def main(path):
         else:
             mesh["primitives"].remove(p)
         moved += len(tris)
-    if not moved:
+    if moved:
+        m.save()
+        print(f"light bar: {moved} triangles onto `screens`, strip {BAR_AT}")
+    else:
         print("no light bar left on led_amber: already live")
-        return
-    m.save()
     from PIL import Image, ImageDraw
     tex = os.path.join(os.path.dirname(path), "textures", "screens.jpg")
     atlas = Image.open(tex).convert("RGB")
-    ImageDraw.Draw(atlas).rectangle((bx, by, bx + bw - 1, by + bh - 1), fill=AMBER)
+    d = ImageDraw.Draw(atlas)
+    d.rectangle((bx, by - BAR_GUARD, bx + bw - 1, by + bh + BAR_GUARD - 1), fill=(0, 0, 0))
+    d.rectangle((bx, by, bx + bw - 1, by + bh - 1), fill=AMBER)
     atlas.save(tex, quality=92, subsampling=0)
-    print(f"light bar: {moved} triangles onto `screens`, strip {BAR_AT}")
 
 
 if __name__ == "__main__":

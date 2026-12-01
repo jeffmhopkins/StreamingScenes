@@ -34,7 +34,7 @@ from shots import BACK, BOUNDS_MAX, BOUNDS_MIN, CX, CY, MODEL, S, SHOTS, p  # no
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 from live_panels import CLOCKS_AT, PANELS_AT  # noqa: E402
 from live_readouts import SIDE_AT  # noqa: E402
-from add_light_bar import BAR_AT  # noqa: E402
+from add_light_bar import BAR_AT, BAR_GUARD  # noqa: E402
 from ship_sequences import DRIFT_DEG  # noqa: E402
 sys.path.insert(0, HERE)
 import desk_lights  # noqa: E402
@@ -299,10 +299,12 @@ ed += [src("bridge", "Meter bridge", "browser", {
        add("atlas", "a_desk_pads_off", "desk_pads_off", geo(480, 900, 960, 360, fit_mode="stretch"))]
 # The ledge's light bar maps the strip BAR_AT across its length, its middle over the centre
 # monitor (tools/add_light_bar.py): black there, under an amber box centred in the strip
-# whose scale is the master's level, so the bar lights from the centre outward.
+# whose scale is the master's level, so the bar lights from the centre outward. The black
+# reaches BAR_GUARD past the strip above and below, so a distant bar's mip levels stay clean.
 BX, BY, BW, BH = BAR_AT
 ed += [src("ledge_bar_off", "Ledge bar: off", "color", {"color": "#000000ff", "width": 64, "height": 64}),
-       add("atlas", "a_ledge_bar_bg", "ledge_bar_off", geo(BX + BW / 2, BY + BH / 2, BW, BH, fit_mode="stretch")),
+       add("atlas", "a_ledge_bar_bg", "ledge_bar_off",
+           geo(BX + BW / 2, BY + BH / 2, BW, BH + 2 * BAR_GUARD, fit_mode="stretch")),
        src("ledge_bar_on", "Ledge bar: lit", "color", {"color": "#ff8c0dff", "width": 64, "height": 64}),
        add("atlas", "a_ledge_bar", "ledge_bar_on", geo(BX + BW / 2, BY + BH / 2, BW, BH, fit_mode="stretch")),
        {"type": "source.create", "source_id": "atlas_src", "name": "Screens atlas",

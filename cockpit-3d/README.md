@@ -227,9 +227,11 @@ maps the strip (1280, 1016) to (1920, 1048) of the atlas across its length: u ru
 the bar's x, its left end at the strip's left edge and the middle of the centre monitor at
 the strip's middle, and v is the strip's middle row. So a box centred in the strip lights
 the bar from the centre outward as it grows to the strip's width. The placeholder atlas
-has the strip amber, so the bar is fully lit until a live picture fills it.
+has the strip amber, so the bar is fully lit until a live picture fills it. 12 px of black
+above and below the strip (`BAR_GUARD`, in the atlas and in the DAW build) keep a distant
+bar's mip levels from picking up the LED rows over it or the soft keys under it.
 
-The DAW build (`daw/build_daw.py`) puts black there under an amber box, `a_ledge_bar`,
+The DAW build (`daw/build_daw.py`) puts black there, guard bands included, under an amber box, `a_ledge_bar`,
 whose scale follows the master's meter (`data` modifier `level`, `LEVEL_MS` smoothing,
 default 220 ms): −1 dark, 0 the whole bar. The desk's and the master's switches fade it
 out with the desk lights, and the master's black cover over the atlas puts it out too.
