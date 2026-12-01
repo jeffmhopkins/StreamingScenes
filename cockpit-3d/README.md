@@ -41,6 +41,7 @@ scene's lights, so it will not look exactly like this there.
 | [`tools/finish_gltf.py`](tools/finish_gltf.py) | Wires the textures into the exported glTF. |
 | [`tools/live_panels.py`](tools/live_panels.py) | The console's live panel: the button panel that shows a cell of the screens atlas, and where. |
 | [`tools/live_readouts.py`](tools/live_readouts.py) | Runs last: gives the side monitors smaller cells and moves every amber readout and every LED of 2 cm or less onto the `screens` material, each in a cell of its own, so a live source can drive each one. [`tools/unlive_readouts.py`](tools/unlive_readouts.py) puts the readouts and LEDs back and keeps the side cells, as the committed model has them. See [Readouts and LEDs](#readouts-and-leds). |
+| [`tools/add_light_bar.py`](tools/add_light_bar.py) | Moves the ledge's light bar onto the `screens` material, mapping a strip of the atlas along its length, so a scene can light it from the centre out. See [The ledge light bar](#the-ledge-light-bar). |
 | [`tools/add_live_panels.py`](tools/add_live_panels.py) | Adds the live panel to an exported `cockpit.gltf` without Blender. |
 | [`tools/add_transport.py`](tools/add_transport.py) | Adds the transport's beat and play lights and three seven-segment displays (the transport's, in front of the left monitor, a stopwatch, under the right one, and the local time, up top between the overhead monitors) to a built model, placed by the console's layout. See [Transport lights and displays](#transport-lights-and-displays). |
 | [`tools/trim_live_panels.py`](tools/trim_live_panels.py) | Takes the readouts' retired live panels off a model built with them, by where they sit, so it also works on a copy whose screens were re-mapped. |
@@ -218,6 +219,25 @@ To put live pictures on the screens, lay them out in one 1920 × 1080 scene in t
 and give the model source `texture` = that scene and `texture_material` = `screens`
 (ADR-0107 decision 5).
 
+### The ledge light bar
+
+The amber bar under the nose of the ledge over the monitors is on `screens` too
+(`tools/add_light_bar.py`), so it stays part of `cockpit.gltf` and needs no second model. It
+maps the strip (1280, 1016) to (1920, 1048) of the atlas across its length: u runs with
+the bar's x, its left end at the strip's left edge and the middle of the centre monitor at
+the strip's middle, and v is the strip's middle row. So a box centred in the strip lights
+the bar from the centre outward as it grows to the strip's width. The placeholder atlas
+has the strip amber, so the bar is fully lit until a live picture fills it. 12 px of black
+above and below the strip (`BAR_GUARD`, in the atlas and in the DAW build) keep a distant
+bar's mip levels from picking up the LED rows over it or the soft keys under it.
+
+The DAW build (`daw/build_daw.py`) puts black there, guard bands included, under an amber box, `a_ledge_bar`,
+whose scale follows the master's meter (`data` modifier `level`, `LEVEL_MS` smoothing,
+default 220 ms): −1 dark, 0 the whole bar. The desk's and the master's switches fade it
+out with the desk lights, and the master's black cover over the atlas puts it out too.
+On `screens`, which is unlit, the bar shows the atlas at most at full amber, without the
+bloom it had on `led_amber`.
+
 ### All materials
 
 `panel`, `paint`, `paint_dark`, `floor`, `leather`, `plastic`, `hexpanel` (tiling PBR sets),
@@ -225,7 +245,7 @@ and give the model source `texture` = that scene and `texture_material` = `scree
 displays, emissive from the readout atlas), `light_strip` and `led_amber`, `led_red`,
 `led_green`, `led_blue`, `led_beat_1` to `led_beat_4`, `led_play`, `led_stop` (emissive),
 `glow_amber` (the dim orange accent strips), and
-`screens` above.
+`screens` above (which also carries the ledge's light bar).
 
 ## In JStream
 
@@ -336,6 +356,7 @@ python tools/add_softkeys.py model/cockpit.gltf
 python tools/optimize_gltf.py model/cockpit.gltf   # needs numpy and cc; about 9 minutes on four cores
 python tools/live_readouts.py model/cockpit.gltf   # the side cells (and the readouts and small LEDs onto `screens`)
 python tools/unlive_readouts.py model/cockpit.gltf # ... the readouts and LEDs back on their own materials
+python tools/add_light_bar.py model/cockpit.gltf   # the ledge's light bar onto `screens`
 python tools/render_previews.py cockpit.blend media 48 1280
 ```
 

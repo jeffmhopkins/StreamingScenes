@@ -19,6 +19,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from live_readouts import (ATLAS_H, ATLAS_W, LED_CELL, LED_COLOURS, LED_COLS, LED_TOP,  # noqa: E402
                            PAGE, READOUT_COLS, READOUT_H, READOUT_W, READOUTS_AT, RO_COLS, RO_ROWS, Gltf)
 
+from add_light_bar import BAR_AT  # noqa: E402
+
+
+def light_bar(uv):
+    """Whether every corner maps add_light_bar.py's strip."""
+    x, y, w, h = BAR_AT
+    px, py = uv[:, 0] * ATLAS_W, uv[:, 1] * ATLAS_H
+    return bool(((px >= x - 0.5) & (px <= x + w + 0.5) & (py >= y) & (py <= y + h)).all())
+
 
 def main(path):
     html = open(PAGE, encoding="utf-8").read()
@@ -39,6 +48,8 @@ def main(path):
                 continue
             uv = m.read(p["attributes"]["TEXCOORD_0"])
             idx = np.unique(m.read(p["indices"]))
+            if light_bar(uv[idx]):  # add_light_bar.py's bar, not a readout or an LED
+                continue
             px, py = uv[idx, 0] * ATLAS_W - rx0, uv[idx, 1] * ATLAS_H - ry0
             if py.min() >= LED_TOP:  # an LED primitive: one colour, its first LED's
                 j = int(px[0] // LED_CELL) + int((py[0] - LED_TOP) // LED_CELL) * LED_COLS
