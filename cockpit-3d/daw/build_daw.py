@@ -37,10 +37,9 @@ from live_readouts import SIDE_AT  # noqa: E402
 from ship_sequences import DRIFT_DEG  # noqa: E402
 sys.path.insert(0, HERE)
 import desk_lights  # noqa: E402
+from page_source import page  # noqa: E402
 import transport_lights  # noqa: E402
 
-PAGES = os.environ.get("PAGES", "")
-DAW_HTML = open(os.path.join(HERE, "pages", "daw.html"), encoding="utf-8").read()
 INPUT = os.environ.get("DAW_INPUT", "")
 PROBE = os.environ.get("PROBE", "1") == "1"
 PROBE_EVERY = int(os.environ.get("PROBE_EVERY", "10"))
@@ -253,18 +252,9 @@ ed = [{"type": "scene.create", "scene_id": "atlas", "name": "Screens atlas"},
       add("atlas", "a_bg", "atlas_bg", geo(960, 540, 1920, 1080))]
 
 
-def page(view, width=640, height=360):
-    """Where a screen's page comes from: inline, with its view and size set ahead of the
-    page's script, or from PAGES."""
-    if PAGES:
-        return {"url": f"{PAGES}/daw.html?view={view}&w={width}&h={height}"}
-    head = f'<head><script>window.DAW_VIEW="{view}";window.DAW_W={width};window.DAW_H={height}</script>'
-    return {"html": DAW_HTML.replace("<head>", head, 1)}
-
-
 for item, view, x, y, w, h in PAGES_AT:
     ed += [src("p_" + view, f"DAW {view}", "browser", {
-        **page(view), "width": 640, "height": 360, "fps": 30,
+        **page(view), "fps": 30,
         "page_api": True, "page_api_data": True, "page_api_data_input": INPUT}),
         add("atlas", item, "p_" + view, geo(x + w / 2, y + h / 2, w, h, fit_mode="stretch"))]
 # The desk's grid controller is switched off, as the model has it (desk_lights.py): its
@@ -275,10 +265,10 @@ for item, view, x, y, w, h in PAGES_AT:
 ed += [desk_lights.pads_off_source(asset)]
 if DESK_GRID == "notes":
     ed += [src("launcher", "Note grid", "browser", {
-        **page("iso", 600), "width": 600, "height": 360, "fps": 30,
+        **page("iso", 600), "fps": 30,
         "page_api": True, "page_api_data": True, "page_api_data_input": INPUT}),
         src("launcher_unlit", "Note grid, unlit pads", "browser", {
-            **page("isopads", 600), "width": 600, "height": 360, "fps": 1})]
+            **page("isopads", 600), "fps": 1})]
 else:
     ed += [src("launcher", "Clip launcher", "grid", {
         "input": INPUT, "mode": "cells", "width": 600, "height": 360, "columns": 8, "rows": 8,
@@ -290,7 +280,7 @@ else:
 # map its cells (tools/live_panels.py).
 PX, PY, PW, PH = PANELS_AT
 ed += [src("panels", "Console panels", "browser", {
-        **page("panels", PW), "width": PW, "height": PH, "fps": 30,
+        **page("panels", PW, PH), "fps": 30,
         "page_api": True, "page_api_data": True, "page_api_data_input": INPUT}),
        add("atlas", "a_panels", "panels", geo(PX + PW / 2, PY + PH / 2, PW, PH, fit_mode="stretch"))]
 # The transport's and the stopwatch's seven-segment displays: one page, `clocks`, below the
@@ -301,10 +291,10 @@ ed += [transport_lights.clocks_source(page, INPUT),
 # The meter bridge, for the 2D desk: the tracks' meters and the master's, as one page of
 # lit segments over a page of unlit ones.
 ed += [src("bridge", "Meter bridge", "browser", {
-        **page("bridge", 348), "width": 348, "height": 360, "fps": 30,
+        **page("bridge", 348), "fps": 30,
         "page_api": True, "page_api_data": True, "page_api_data_input": INPUT}),
        src("bridge_unlit", "Meter bridge, unlit", "browser", {
-        **page("bridgepads", 348), "width": 348, "height": 360, "fps": 1}),
+        **page("bridgepads", 348), "fps": 1}),
        add("atlas", "a_desk_pads_off", "desk_pads_off", geo(480, 900, 960, 360, fit_mode="stretch")),
        {"type": "source.create", "source_id": "atlas_src", "name": "Screens atlas",
         "kind": {"type": "scene", "scene_id": "atlas"}}]

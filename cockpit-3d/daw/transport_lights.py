@@ -100,7 +100,7 @@ def clocks_source(page, src=None):
     _, _, w, h = CLOCKS_AT
     return {"type": "source.create", "source_id": "clocks", "name": "Transport, stopwatch and clock",
             "kind": {"type": "builtin", "kind": "browser"},
-            "settings": {**page("clocks", w, h), "width": w, "height": h, "fps": 30,
+            "settings": {**page("clocks", w, h), "fps": 30,
                          "page_api": True, "page_api_data": True,
                          **({"page_api_data_input": src} if src is not None else {}),
                          "page_api_shared_values": True, "page_api_values": "stopwatch.*"}}
@@ -123,16 +123,9 @@ def _main():
     sys.path.insert(0, os.path.join(HERE, "..", "jstream"))
     from mcp import batch, init
     import desk_lights
+    from page_source import page
 
-    pages = os.environ.get("PAGES", "")
-    html = open(os.path.join(HERE, "pages", "daw.html"), encoding="utf-8").read()
     src = os.environ.get("DAW_INPUT", "")
-
-    def page(view, width, height):
-        if pages:
-            return {"url": f"{pages}/daw.html?view={view}&w={width}&h={height}"}
-        head = f'<head><script>window.DAW_VIEW="{view}";window.DAW_W={width};window.DAW_H={height}</script>'
-        return {"html": html.replace("<head>", head, 1)}
 
     def follow(mid, channel, at0, at1, **kw):
         m = {"modifier_id": mid, "property": "opacity", "enabled": True, "clock": "engine",
