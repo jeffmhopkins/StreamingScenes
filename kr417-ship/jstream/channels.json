@@ -1,0 +1,343 @@
+{
+  "rev": 1457,
+  "channels": [
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_pitch_neg",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Pitch.Nose down",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_pitch_pos",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Pitch.Nose up",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_roll_neg",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Roll.Port wing down",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_roll_pos",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Roll.Starboard wing down",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_yaw_neg",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Yaw.Nose to starboard",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "rcs_yaw_pos",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "RCS.Yaw.Nose to port",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ship_thrusters",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 1.0,
+      "fall_ms": 0,
+      "name": "Thrusters.Amount",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ship_warp_pods",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp pods.Glow",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "thr_ion",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 1.0,
+      "fall_ms": 0,
+      "inputs": [
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": -9.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 1.0
+        }
+      ],
+      "name": "Thrusters.Ion bank gate",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "thr_tier1",
+      "combine": "min",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "inputs": [
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": 0.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 4.0
+        },
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": 2.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": -2.0
+        }
+      ],
+      "name": "Thrusters.Plume 25%",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "thr_tier2",
+      "combine": "min",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "inputs": [
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": -1.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 3.0
+        },
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": 3.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": -1.0
+        }
+      ],
+      "name": "Thrusters.Plume 50%",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "thr_tier3",
+      "combine": "min",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "inputs": [
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": -2.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 2.0
+        },
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": 4.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 0.0
+        }
+      ],
+      "name": "Thrusters.Plume 75%",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "thr_tier4",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 1.0,
+      "fall_ms": 0,
+      "inputs": [
+        {
+          "channel_id": "ship_thrusters",
+          "curve": "linear",
+          "from": -3.0,
+          "kind": "channel",
+          "smoothing_ms": 0,
+          "to": 1.0
+        }
+      ],
+      "name": "Thrusters.Plume 100%",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_cpx",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.5,
+      "fall_ms": 0,
+      "name": "Warp show.Camera x",
+      "off_value": 0.5,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_cpz",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.5,
+      "fall_ms": 0,
+      "name": "Warp show.Camera z",
+      "off_value": 0.5,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_ctx",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.5,
+      "fall_ms": 0,
+      "name": "Warp show.Look x",
+      "off_value": 0.5,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_ctz",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.5,
+      "fall_ms": 0,
+      "name": "Warp show.Look z",
+      "off_value": 0.5,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_intro",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Intro move",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_orbit",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Orbit",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_shake",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Shudder",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_skyturn",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Sky turn",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_sunfade",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Sun fade",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_warp",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Warp",
+      "off_value": 0.0,
+      "rise_ms": 0
+    },
+    {
+      "average_ms": 0,
+      "channel_id": "ws_yaw",
+      "combine": "latest",
+      "curve": "linear",
+      "default": 0.0,
+      "fall_ms": 0,
+      "name": "Warp show.Heading turn",
+      "off_value": 0.0,
+      "rise_ms": 0
+    }
+  ]
+}

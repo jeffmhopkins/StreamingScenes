@@ -3,11 +3,14 @@
 
 - the 3D DAW cockpit (build_daw.py): the model, its screens atlas, the sky, the lights,
   the reflections, the filters, and the data modifiers that move them with Bitwig;
-- the camera views (views.py) as keyframes of the cockpit scene, a glide between them,
-  and a hotkey for each: Ctrl+Alt+1 to 9, 0, - and =;
+- the camera views (views.py) as keyframes of the cockpit scene, filed in a `Views` folder
+  under it (a JStream before scene folders, protocol 0.190, leaves them unfiled), each
+  glided to from wherever the camera is, and a hotkey for each: Ctrl+Alt+1 to 9, 0, - and =;
 - the hologram (hologram.py), a display that projects up from the dash: Ctrl+Alt+H
-  shows or hides it, Ctrl+Alt+Shift+H hides it, and its `holo_feed` source is the one to swap
+  shows it, Ctrl+Alt+Shift+H hides it (before sequences, Ctrl+Alt+H shows or hides it), and its `holo_feed` source is the one to swap
   for a camera or a screen capture;
+- the Sound Journal title (title.py): whatever is on program darkened under the
+  JMH shield and "Sound Journal", faded in by Ctrl+Alt+J and out by Ctrl+Alt+Shift+J;
 - two 2D scenes beside it, "DAW desk 2D" and "Be right back", from the same live data;
 - hotkeys for the scenes: Ctrl+Alt+F1 the cockpit, F2 the 2D desk, F3 be right back;
 - with NOTES=1, Bitwig MIDI notes on channel 16 that switch the views too (below);
@@ -15,6 +18,9 @@
   cockpit's camera in every view (CAMERA_CCS below; needs a JStream whose cameras take
   MIDI, JStream #1631), and, where JStream has them (protocol 0.167), CC 28 for roll and
   CC 29 to switch autofocus off; CC=1 turns on the views' depth of field, and autofocus;
+- the Cockpit tour, a show that runs through the views, the lights, the monitors, the
+  warp, the hologram and the 2D desk, with a script in each bookmark (show_tour.py; needs
+  a JStream with shows, protocol 0.177);
 - and the studio keeps the scenes warm, so switching between 2D and 3D starts nothing.
 
     python3 import_show.py [project file]
@@ -25,10 +31,11 @@ no page server and no copies, since the screens' pages go in inline and the mode
 read from this checkout. JS_TOKEN and JS_MCP are as for ../jstream/mcp.py; build_daw.py's
 variables tune the cockpit.
 
-Bitwig's state reaches the scene once the app receives from the JTunnel sender named
-`Bitwig` (the app's own setting, "Receive from JTunnel senders", which only a person
-changes). With NOTES=1, a JTunnel plugin on a Bitwig track that sends MIDI switches the
-views with notes 36 (C1) up on channel 16, in VIEWS order, once the app accepts that
+Bitwig's state reaches the scene once the app receives from its JTunnel sender (the app's
+own setting, "Receive from JTunnel senders", which only a person changes). The cockpit
+names no input, so it reads whichever sender sends (in the desktop app, the live one),
+whatever its name. With NOTES=1, a JTunnel plugin on a Bitwig track that sends MIDI
+switches the views with notes 36 (C1) up on channel 16, in VIEWS order, once the app accepts that
 plugin's sender too: an accepted sender's MIDI reaches the bindings.
 """
 import os
@@ -49,7 +56,7 @@ WARM = int(os.environ.get("WARM", "3"))
 CC = os.environ.get("CC", "0") == "1"
 CC_CHANNEL = int(os.environ.get("CC_CHANNEL", "16"))
 CC_FIRST = int(os.environ.get("CC_FIRST", "20"))
-CC_INPUT = os.environ.get("CC_INPUT", "Bitwig")
+CC_INPUT = os.environ.get("CC_INPUT", "")
 CC_SMOOTHING_MS = int(os.environ.get("CC_SMOOTHING_MS", "50"))
 
 # The camera's CCs, from CC_FIRST up, in this order: the property and how far the CC's
@@ -102,31 +109,52 @@ mcp._close()
 mcp.S["sid"] = None
 
 # ---- the 3D cockpit ----
-runpy.run_path(os.path.join(HERE, "build_daw.py"), run_name="__main__")
+BUILT = runpy.run_path(os.path.join(HERE, "build_daw.py"), run_name="__main__")
+# Whether the cockpit's switches and warp are channels (protocol 0.169) a sequence can move.
+CHANNELS = BUILT.get("CHANNELS", False)
 mcp._close()
 mcp.S["sid"] = None
 init()
 
-from views import SHOTS, VIEWS  # noqa: E402
+from views import SHOTS, VIEWS, filing, keyframes, view_id  # noqa: E402
 
-# ---- the camera views: keyframes of the cockpit, glided between ----
-must(op({"type": "transition.create", "preset_id": "glide", "name": f"Glide {GLIDE_MS} ms",
-         "kind": "move", "duration_ms": GLIDE_MS, "easing": "ease_in_out"}), "glide")
+# Whether this JStream has sequences (protocol 0.170), which the cockpit's lights, monitors,
+# warp and hologram are: one protocol after the channels they move (build_daw.py's CHANNELS).
+SEQ = CHANNELS
+
+# ---- the camera views: a keyframe of the cockpit each, glided to with a Move, whose preset
+# has an ID of its own so a project with a `glide` already (the demo project's tour) keeps it ----
+GLIDE = "view_glide"
 must(op({"type": "transition.create", "preset_id": "fade", "name": f"Fade {FADE_MS} ms",
          "kind": "fade", "duration_ms": FADE_MS, "easing": "ease_in_out"}), "fade")
-edits = []
-for shot, name, _ in VIEWS:
-    if shot == "cockpit":
-        edits.append({"type": "scene.set_camera", "scene_id": "cockpit", "camera": SHOTS[shot]})
-        continue
-    edits += [{"type": "scene.create_variant", "scene_id": "view_" + shot, "variant_of": "cockpit",
-               "name": f"Cockpit · {name}"},
-              {"type": "scene.set_camera", "scene_id": "view_" + shot, "camera": SHOTS[shot]}]
-must(batch(edits, "views"), "views")
+# Eased in and out as the views were when they were sequences: a lane's `ease_in_out` is
+# smoothstep, 3t² - 2t³, which is exactly this cubic Bézier; a Move's own `ease_in_out` is a
+# steeper cubic.
+SMOOTHSTEP = {"cubic_bezier": {"x1": 1 / 3, "y1": 0.0, "x2": 2 / 3, "y2": 1.0}}
+must(op({"type": "transition.create", "preset_id": GLIDE, "name": f"View glide {GLIDE_MS} ms",
+         "kind": "move", "duration_ms": GLIDE_MS, "easing": SMOOTHSTEP}), "glide")
+must(batch([{"type": "scene.set_camera", "scene_id": "cockpit", "camera": SHOTS["cockpit"]}]
+           + keyframes(), "views"), "views")
+# Each view glides in however it is switched to (the Scenes list, Studio's take, a Stream
+# Deck key), not only from its hotkey: its own transition in is the glide.
+must(batch([{"type": "scene.set_transitions", "scene_id": view_id(shot), "transition_in": GLIDE}
+            for shot, _, _ in VIEWS], "views' glide"), "views' glide")
+text, ok = batch(filing(), "views folder")
+if not ok:
+    print("no scene folders in this JStream (protocol 0.190): the views are left unfiled",
+          file=sys.stderr)
 
 
-def view_scene(shot):
-    return "cockpit" if shot == "cockpit" else "view_" + shot
+def view_action(shot):
+    """What a view's hotkey or note runs: a glide to its keyframe, from wherever the camera
+    is, mid-glide too."""
+    return {"type": "scene.switch", "scene_id": view_id(shot), "preset_id": GLIDE}
+
+
+# Every scene that draws a view, and its camera: the cockpit (the wide view's) and each
+# view's keyframe.
+VIEW_CAMERAS = {view_id(shot): SHOTS[shot] for shot, _, _ in VIEWS}
+VIEW_CAMERAS["cockpit"] = SHOTS["cockpit"]
 
 
 # ---- the hologram (hologram.py): projects up from the dash on Ctrl+Alt+H (again: away), away on
@@ -136,12 +164,31 @@ import hologram  # noqa: E402
 # Its edits go in as one batch, so a JStream without the `hologram` filter (before alpha.8)
 # gets none of it, and the rest of the show still imports.
 try:
-    hologram.add("cockpit", {view_scene(shot): SHOTS[shot] for shot, _, _ in VIEWS})
+    hologram.add("cockpit", VIEW_CAMERAS, channels=SEQ, holo_inputs=BUILT["mod_inputs"]("holo"))
     HOLOGRAM = True
 except SystemExit as e:
     # Most likely a JStream without the `hologram` filter; the reason says which.
     print(f"no hologram ({e}); importing the rest", file=sys.stderr)
     HOLOGRAM = False
+
+
+# ---- what the monitors and the hologram show (sources.py): each shows a subscene that
+# holds a source a soft key, switched by a sequence a key, its key lit ----
+import sources  # noqa: E402
+
+SOURCES = SEQ and CHANNELS
+if SOURCES:
+    gate = BUILT["gate"]
+    must(batch(sources.edits(HOLOGRAM, [gate("glow"), gate("master")],
+                             [gate("cabin", off=-0.5), gate("desk"), gate("master")]),
+               "screen sources"), "screen sources")
+    # The desk too: its pads, switched off (they keep the lights' switches), or a camera.
+    must(batch(sources.desk_edits(BUILT["DESK_LAYERS"]), "desk source"), "desk source")
+    # Listed in the Scenes panel, so a person opens one and toggles what it shows.
+    text, ok = batch(sources.filing(HOLOGRAM), "monitor sources folder")
+    if not ok:
+        print("no scene folders in this JStream: the monitor sources are left unfiled",
+              file=sys.stderr)
 
 
 # ---- two 2D scenes from the same live data ----
@@ -169,9 +216,12 @@ must(batch([
     add("desk_2d", "bg", "bg_2d", 960, 540, 1920, 1080),
     add("desk_2d", "title", "title_2d", 960, 70, 1200, 80, fit_mode="fit"),
     # The launcher and the meters as the desk shows them, big, with the pages around.
+    # The note grid and the bridge draw only their lit pads, over their unlit ones.
+    *([add("desk_2d", "launcher_unlit", "launcher_unlit", 520, 560, 800, 480)]
+      if os.environ.get("DESK_GRID", "notes") == "notes" else []),
     add("desk_2d", "launcher", "launcher", 520, 560, 800, 480),
-    add("desk_2d", "meters", "meters", 1080, 560, 290, 480, fit_mode="stretch"),
-    add("desk_2d", "master", "master", 1270, 560, 56, 480, fit_mode="stretch"),
+    add("desk_2d", "bridge_unlit", "bridge_unlit", 1120, 560, 464, 480, fit_mode="stretch"),
+    add("desk_2d", "bridge", "bridge", 1120, 560, 464, 480, fit_mode="stretch"),
     add("desk_2d", "transport", "p_transport", 1620, 330, 480, 270, fit_mode="stretch"),
     add("desk_2d", "mixer", "p_mixer", 1620, 640, 480, 270, fit_mode="stretch"),
     add("desk_2d", "arrange", "p_arrange", 960, 960, 1760, 180, fit_mode="fill"),
@@ -184,25 +234,80 @@ must(batch([
 # ---- hotkeys: the views glide, the scenes fade ----
 keys = []
 for shot, _, key in VIEWS:
-    keys.append({"type": "hotkey.set", "chord": "Ctrl+Alt+" + key,
-                 "action": {"type": "scene.switch", "scene_id": view_scene(shot), "preset_id": "glide"}})
+    keys.append({"type": "hotkey.set", "chord": "Ctrl+Alt+" + key, "action": view_action(shot)})
 for key, scene in [("F1", "cockpit"), ("F2", "desk_2d"), ("F3", "brb_2d")]:
     keys.append({"type": "hotkey.set", "chord": "Ctrl+Alt+" + key,
                  "action": {"type": "scene.switch", "scene_id": scene, "preset_id": "fade"}})
 must(batch(keys, "hotkeys"), "hotkeys")
 
+# ---- the cockpit's sequences (ship_sequences.py): lights, monitors and warp ----
+import ship_sequences  # noqa: E402
+
+SHIP = SEQ and CHANNELS
+if SHIP:
+    seq = [{"type": "timeline.set", "scene_id": "cockpit", "timeline": t}
+           for t in ship_sequences.timelines()]
+    seq += [{"type": "hotkey.set", "chord": "Ctrl+Alt+" + key, "action": action}
+            for _, key, action in ship_sequences.CONTROLS if key]
+    # The desk lights' twinkle and steady (desk_lights.py): Ctrl+Alt+G, Ctrl+Alt+Shift+G.
+    import desk_lights  # noqa: E402
+    seq += desk_lights.sequences()
+    # The stopwatch's reset (transport_lights.py): Ctrl+Alt+R.
+    import transport_lights  # noqa: E402
+    seq += transport_lights.reset_sequence()
+    must(batch(seq, "ship sequences"), "ship sequences")
+
+# ---- the Sound Journal title (title.py): an overlay darkening program under the JMH
+# shield and "Sound Journal", faded in on Ctrl+Alt+J and out on Ctrl+Alt+Shift+J ----
+import title  # noqa: E402
+
+TITLE = False
+if SHIP:
+    try:
+        title.add()
+        TITLE = True
+    except SystemExit as e:
+        print(f"no Sound Journal title ({e}); importing the rest", file=sys.stderr)
+
 if NOTES:
     notes = [{"type": "binding.set",
               "trigger": {"kind": "midi_note", "note": 36 + i, "channel": NOTE_CHANNEL},
-              "action": {"type": "scene.switch", "scene_id": view_scene(shot), "preset_id": "glide"}}
+              "action": view_action(shot)}
              for i, (shot, _, _) in enumerate(VIEWS)]
+    if SHIP:
+        # The cockpit's sequences on the notes after the views', from 48 (C2).
+        first = 36 + len(VIEWS)
+        notes += [{"type": "binding.set",
+                   "trigger": {"kind": "midi_note", "note": first + i, "channel": NOTE_CHANNEL},
+                   "action": action}
+                  for i, (_, _, action) in enumerate(ship_sequences.CONTROLS)
+                  if HOLOGRAM or action.get("channel_id") != "holo"]
+    if SOURCES:
+        # The screens' sources after those, from 58 (A#2): each screen's five keys in turn.
+        first = 36 + len(VIEWS) + len(ship_sequences.CONTROLS)
+        notes += [{"type": "binding.set",
+                   "trigger": {"kind": "midi_note", "note": first + i, "channel": NOTE_CHANNEL},
+                   "action": action}
+                  for i, (_, _, action) in enumerate(sources.controls(HOLOGRAM))]
+        # The desk's two after the hologram's five, whether or not it has them.
+        first += len(sources.controls(True))
+        notes += [{"type": "binding.set",
+                   "trigger": {"kind": "midi_note", "note": first + i, "channel": NOTE_CHANNEL},
+                   "action": action}
+                  for i, (_, _, action) in enumerate(sources.desk_controls())]
+    # The title's on and off, on notes of their own (TITLE_NOTE, 84 and 85: C6 and C#6),
+    # clear of the views' and the sequences' notes however many of those there are.
+    notes += [{"type": "binding.set",
+               "trigger": {"kind": "midi_note", "note": title.TITLE_NOTE + i, "channel": NOTE_CHANNEL},
+               "action": action}
+              for i, (_, _, action) in enumerate(title.CONTROLS if TITLE else [])]
     must(batch(notes, "notes"), "notes")
 
 if CC:
     # Camera motion belongs to the scene's family, so the cockpit's offsets every view
     # alike and carries through a glide between them.
     motion = [{"modifier_id": "cc_" + prop, "property": prop, "kind": "midi",
-               "controller": CC_FIRST + i, "channel": CC_CHANNEL, "input": CC_INPUT,
+               "controller": CC_FIRST + i, "channel": CC_CHANNEL, **({"input": CC_INPUT} if CC_INPUT else {}),
                "from": 0, "to": to,
                "smoothing_ms": 0 if prop == "autofocus" else CC_SMOOTHING_MS}
               for i, (prop, to) in enumerate(CAMERA_CCS)]
@@ -211,10 +316,10 @@ if CC:
     text, ok = op({"type": "scene.set_camera_motion", "scene_id": "cockpit", "motion": motion})
     if ok:
         cams = []
-        for shot, _, _ in VIEWS:
+        for sid, view in VIEW_CAMERAS.items():
             # Only a camera with a focus can autofocus (DOF=0 gives none).
-            cam = dict(SHOTS[shot], autofocus="focus_px" in SHOTS[shot])
-            cams.append({"type": "scene.set_camera", "scene_id": view_scene(shot),
+            cam = dict(view, autofocus="focus_px" in view)
+            cams.append({"type": "scene.set_camera", "scene_id": sid,
                          "camera": hologram.stacking(cam) if HOLOGRAM else cam})
         must(batch(cams, "autofocus"), "autofocus")
         print("camera CCs: 20 to 29, autofocus on")
@@ -231,13 +336,29 @@ if CC:
 # ---- the screens atlas is a picture for the model, not a scene to show: a group, out of
 # the scene list, and last, since opening the project puts its first scene on program ----
 must(batch([{"type": "scene.set_role", "scene_id": "atlas", "role": "group"},
-            {"type": "scene.reorder", "scene_id": "atlas", "index": len(VIEWS) + 2}], "atlas"), "atlas")
+            {"type": "scene.reorder", "scene_id": "atlas",
+             "index": 1 + len(VIEWS) + 2 + TITLE}], "atlas"), "atlas")
+
+# ---- the cockpit tour, a show (show_tour.py) that runs through all of it; a JStream
+# without shows (before protocol 0.177) imports the rest ----
+import show_tour  # noqa: E402
+
+text, ok = batch(show_tour.edits(), "cockpit tour") if SEQ and SHIP else ("needs sequences", False)
+TOUR = ok
+if not ok:
+    print(f"no cockpit tour show ({text[:200]}); importing the rest", file=sys.stderr)
 
 # ---- keep the scenes warm, and start on the wide view ----
 text, ok = op({"type": "studio.set_warm", "scenes": WARM})
 if not ok:
     print("couldn't set the warm scenes:", text[:200], file=sys.stderr)
 must(op({"type": "scene.switch", "scene_id": "cockpit"}), "switch")
-print("imported: views Ctrl+Alt+1..0, -, =; scenes Ctrl+Alt+F1 3D, F2 2D desk, F3 be right back"
-      + ("; hologram Ctrl+Alt+H on or off, Ctrl+Alt+Shift+H off" if HOLOGRAM else "; no hologram"))
+print("imported: views Ctrl+Alt+1..0, -, = (keyframes)"
+      + ("; lights Ctrl+Alt+L on, Shift+L off; monitors M, Shift+M; warp W, Shift+W; drift D, Shift+D;"
+         " desk lights twinkle G, steady Shift+G" if SHIP else "")
+      + "; scenes Ctrl+Alt+F1 3D, F2 2D desk, F3 be right back"
+      + (("; hologram Ctrl+Alt+H on, Ctrl+Alt+Shift+H off" if SEQ
+          else "; hologram Ctrl+Alt+H on or off, Ctrl+Alt+Shift+H off") if HOLOGRAM else "; no hologram")
+      + ("; Sound Journal title Ctrl+Alt+J on, Ctrl+Alt+Shift+J off" if TITLE else "")
+      + ("; show: Cockpit tour" if TOUR else ""))
 print("saved to", PROJECT)
