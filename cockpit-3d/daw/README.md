@@ -24,7 +24,8 @@ scene follows a real Bitwig with the JTunnel plugin.
 | `desk_lights.py`, `desk/` | The desk switched off (`desk/pads-off.png`, the model's own dark pads), and the cockpit's small LEDs in four groups, the channels `Desk.Lights 1` to `4` on JTunnel Mods 21 to 24, with a twinkle to try them. Run on its own, it changes a cockpit already in a running JStream. See [Desk lights](#desk-lights). |
 | `transport_lights.py` | The transport's four beat lights and play light in front of the left monitor, its position and tempo on a seven-segment display there, a stopwatch under the right monitor, with its reset (Ctrl+Alt+R, or Mod 25), and the local time up top between the overhead monitors. Run on its own, it adds them to a cockpit already in a running JStream. See [Transport lights and stopwatch](#transport-lights-and-stopwatch). |
 | `sources.py` | What the three main monitors, the hologram and the desk show: a subscene each, with sources to switch between and, on the monitors and the hologram, the selected one's soft key lit. See [Switching what the screens show](#switching-what-the-screens-show). |
-| `build_daw.py` | Builds the scene over MCP: the screens atlas, the cockpit, its lights, the channels the switches and the warp are, the data modifiers, reflections and filters. The screens' pages go in inline, so nothing serves them. |
+| `build_daw.py` | Builds the scene over MCP: the screens atlas, the cockpit, its lights, the channels the switches and the warp are, the data modifiers, reflections and filters. The screens' pages go in inline, so nothing serves them. `DAW_S` makes them sharp (see [Running it](#running-it)). |
+| `page_source.py` | Where each DAW page's browser source comes from (inline, or `PAGES`) and how big it is, for `build_daw.py` and `transport_lights.py`: W × H times `DAW_S`. |
 | `glow.py` | Places a card over any rectangle of the screens atlas, from the screens' corners in the model's README. `build_daw.py` lays a glowing card over each page and grid with it. |
 | `serve_pages.py` | Serves `pages/` with threads and a deep accept queue, for `PAGES=…` while editing a page: `python -m http.server` queues only 5 connections, and the seven screens load at once. |
 | `stress.py` | A heavy, fast-changing Bitwig session over JTunnel, to load-test JStream and the pages: it stands in for the JTunnel plugin on its port and sends a 32 × 32 grid with every slot changing, every meter and note, Mods 1 to 25 moving every tick, tempo sweeps, stops and loop jumps, and an audio stream with dense MIDI. See [Stress test](#stress-test). |
@@ -562,6 +563,14 @@ python3 render_daw.py session.json frames/   # or: … frames/ <first s> <last s
 ffmpeg -framerate 30 -i frames/f%04d.png -itsoffset 2 -i funk-song-v42.mp3 \
   -map 0:v -map 1:a -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 256k -shortest daw-cockpit.mp4
 ```
+
+`DAW_S` sets how sharp the DAW pages are drawn, for `build_daw.py` and
+`transport_lights.py`: `1` (the default) draws each page at its W × H; a whole number n
+makes each browser source W·n × H·n and has the page draw n times sharper (inline as
+`window.DAW_S`, or `&s=` on a `PAGES` URL); `auto` picks each page's own n as the most that
+fits a 1920 × 1080 frame, max(1, min(1920 // W, 1080 // H)), so the 640 × 360 screens draw at
+3x. The atlas stays as it is, since each source is stretched into its cell. A sharper page
+costs more to paint, so try it on the streaming machine.
 
 `RELOAD_PAGES=1` makes the render load each screen's page again, one at a time
 (`source.restart`), before it starts; it's off by default, since a reload can be refused
