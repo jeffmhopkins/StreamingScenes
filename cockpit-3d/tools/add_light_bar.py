@@ -15,8 +15,8 @@ second model costs a renderer full-screen layers of its own).
 
 It paints the strip amber on the placeholder atlas `textures/screens.jpg`, between bands of
 black BAR_GUARD pixels high, so the bar looks lit, as before, until a live source fills the
-strip. A model it has already changed (no bar left on `led_amber`) is left alone; the
-atlas is painted again either way.
+strip. A model it has already changed (no bar left on `led_amber`), and an atlas whose strip is
+already painted, are left alone.
 """
 import os
 import sys
@@ -85,10 +85,16 @@ def main(path):
     from PIL import Image, ImageDraw
     tex = os.path.join(os.path.dirname(path), "textures", "screens.jpg")
     atlas = Image.open(tex).convert("RGB")
+    box = (bx, by - BAR_GUARD, bx + bw, by + bh + BAR_GUARD)
+    was = np.asarray(atlas.crop(box)).astype(int)
     d = ImageDraw.Draw(atlas)
     d.rectangle((bx, by - BAR_GUARD, bx + bw - 1, by + bh + BAR_GUARD - 1), fill=(0, 0, 0))
     d.rectangle((bx, by, bx + bw - 1, by + bh - 1), fill=AMBER)
-    atlas.save(tex, quality=92, subsampling=0)
+    # A JPEG save is lossy: save only when the strip or its bands aren't painted yet (within
+    # what a save at this quality leaves of flat colour), so running it again changes nothing.
+    if np.abs(was - np.asarray(atlas.crop(box)).astype(int)).max() > 24:
+        atlas.save(tex, quality=92, subsampling=0)
+        print("painted the strip on", tex)
 
 
 if __name__ == "__main__":
