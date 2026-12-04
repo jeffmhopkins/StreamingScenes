@@ -11,6 +11,8 @@ set it up in JStream, and demo videos and stills.
 | [feature-tour](feature-tour/) | A show that tours what JStream does: screenshots of the app with camera moves and callouts, a live broadcast scene built from Tears of Steel stills, keyframes, motion modifiers and the 3D cockpit, with a readable script on every bookmark. |
 | [camera-demos](camera-demos/) | Three clips of JStream's 3D scene camera: a depth-of-field focus pull, a gliding close-up of the JStream UI, and the follow camera chasing the pointer over it. |
 | [kr417-ship](kr417-ship/) | The KR-417 exterior starship: a 2K glTF model with engine plumes, warp pods and RCS jets, and a 68.6 s looping warp show. |
+| [kr417-interior](kr417-interior/) | The KR-417 with its interior: one real-metre glTF model of the hull, cockpit, crew cabin and cargo bay, with retractable gear, a belly ramp, a roof hatch and a cockpit door that animate. |
+| [moon-flight](moon-flight/) | A story scene with the KR-417: landed on a grey moon, a walk through the cabin, lift-off, warp, and a landing on a rust-red moon. Views and story beats are keyframes on hotkeys, and a show runs them with a bookmark per chapter. The moons come from a ground generator whose presets set colour, roughness, craters and curvature. |
 
 ## The demo project
 

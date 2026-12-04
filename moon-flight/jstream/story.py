@@ -1,0 +1,260 @@
+"""The moon flight's views, story beats, hotkeys and show.
+
+A keyframe of `mf_flight` is one shot: where the ship is (a pose of its group), which
+ground and sun are out, and where the camera sits in or around the ship. The camera rides
+with the ship (the scene's anchor), so a view keeps its seat as the ship flies.
+
+- VIEWS: seats in and around the ship, at the landed pose on the grey moon. Ctrl+Alt+1 to 9.
+- BEATS: the story, each a pose and a view. Ctrl+Alt+Shift+1 to 9 (and 0, -).
+- SHOW: the Moon flight show: one bookmark a chapter, keyframe markers for the glides, cues
+  for the gear and the warp.
+"""
+from space import S, W, gp
+
+GLIDE_MS = 2200     # between views, and between beats that don't fly far
+FLIGHT_MS = 9000    # a leg of the flight: a beat that moves the ship a long way
+
+# The suns: the direction their light travels, world axes (+y up). The grey moon's is low
+# from the ship's right and a little ahead, so the craters throw long shadows and the
+# outside views see its lit side; the rust moon's is higher, from ahead and to the right.
+SUN_A = (-0.85, -0.3, 0.43)
+SUN_B = (-0.45, -0.62, 0.64)
+
+# ---- where the camera sits, in the ship's own space (metres: +x the nose, +y up) ----
+EYE = (2.80, 0.57, 0.0)      # the seated pilot (kr417-interior README)
+STAND = 1.0                  # a standing eye: the deck (-0.65) plus 1.65 m
+
+
+def cam(eye, look, fov):
+    return {"position": gp(*eye), "target": gp(*look), "fov_deg": fov, "roll_deg": 0.0,
+            "depth_sort": True}
+
+
+CAMERAS = {
+    "pilot": cam(EYE, (9.0, 0.0, 0.0), 62),
+    "pilot_down": cam(EYE, (8.0, -2.2, 0.0), 62),
+    "cockpit_back": cam((3.55, 0.75, 0.35), (1.2, 0.35, -0.2), 70),
+    "crew_fwd": cam((-0.9, STAND, 0.25), (3.0, 0.65, 0.0), 70),
+    "crew_aft": cam((1.15, STAND, -0.2), (-3.0, 0.55, 0.1), 70),
+    "cargo": cam((-1.3, STAND, 0.35), (-4.5, 0.2, -0.1), 70),
+    "front34": cam((15.0, 0.2, 13.0), (0.5, -0.3, 0.0), 40),
+    "low_side": cam((5.0, -1.4, 16.0), (-0.5, -0.2, 0.0), 42),
+    "chase": cam((-24.0, 5.0, 7.0), (1.5, 0.0, 0.0), 44),
+    "chase_wide": cam((-60.0, 18.0, 30.0), (0.0, -2.0, 0.0), 40),
+    "under": cam((6.0, -9.0, 12.0), (0.0, -0.5, 0.0), 44),
+}
+
+
+def camera(name):
+    return CAMERAS[name]
+
+
+# ---- where the ship is: world metres, heading (degrees, 0 = nose to -z), pitch (nose up) ----
+# Touchdown on the rust moon: the gear can't come down again in this JStream (README), so the
+# ship settles on its belly, a little lower than on its gear.
+POSES = {
+    "landed": ((0.0, 0.0, 0.0), 0.0, 0.0),
+    "hover": ((0.0, 18.0, 0.0), 0.0, 2.0),
+    "liftoff": ((0.0, 140.0, -220.0), 0.0, 10.0),
+    "climb": ((0.0, 1800.0, -5200.0), 0.0, 22.0),
+    "high": ((0.0, 7000.0, -16000.0), 0.0, 8.0),
+    "arrive": ((0.0, 3800.0, 11000.0), 0.0, -9.0),
+    "approach": ((0.0, 380.0, 1300.0), 0.0, -6.0),
+    "final": ((0.0, 22.0, 70.0), 0.0, 0.0),
+    "settled": ((0.0, -0.6, 0.0), 0.0, 0.0),
+}
+
+
+def rig_geometry(pose):
+    """The ship group's geometry for a pose: its canvas centre is the ship's origin, at one
+    pixel a pixel, turned so the nose (the model's +x) points along the heading."""
+    (x, y, z), heading, pitch = pose
+    c = W(x, y, z)
+    return {"center": {"x": c["x"], "y": c["y"]}, "depth_px": c["z"],
+            "size": {"width": 1920, "height": 1080},
+            "turn_deg": 90.0 + heading, "rotation_deg": -pitch, "tilt_deg": 0.0}
+
+
+# The world as a beat sees it: which ground and which sun are out.
+WORLDS = {
+    "grey": {"mf_ground_a": True, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False},
+    "space": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False},
+    "rust": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": True},
+}
+
+# (keyframe ID, name, pose, world, camera, folder, hotkey)
+VIEWS = [
+    ("mf_v_front", "Outside: front three-quarter", "landed", "grey", "front34", "mf_views", "Ctrl+Alt+Digit1"),
+    ("mf_v_low", "Outside: low side", "landed", "grey", "low_side", "mf_views", "Ctrl+Alt+Digit2"),
+    ("mf_v_pilot", "Pilot's seat", "landed", "grey", "pilot", "mf_views", "Ctrl+Alt+Digit3"),
+    ("mf_v_pilot_down", "Pilot's seat, looking down", "landed", "grey", "pilot_down", "mf_views", "Ctrl+Alt+Digit4"),
+    ("mf_v_cockpit_back", "Cockpit, looking back", "landed", "grey", "cockpit_back", "mf_views", "Ctrl+Alt+Digit5"),
+    ("mf_v_crew_fwd", "Crew cabin, looking forward", "landed", "grey", "crew_fwd", "mf_views", "Ctrl+Alt+Digit6"),
+    ("mf_v_crew_aft", "Crew cabin, looking aft", "landed", "grey", "crew_aft", "mf_views", "Ctrl+Alt+Digit7"),
+    ("mf_v_cargo", "Cargo bay", "landed", "grey", "cargo", "mf_views", "Ctrl+Alt+Digit8"),
+    ("mf_v_chase", "Outside: chase", "landed", "grey", "chase", "mf_views", "Ctrl+Alt+Digit9"),
+]
+BEATS = [
+    ("mf_b_landed", "1 Landed on the grey moon", "landed", "grey", "front34", "mf_story", "Ctrl+Alt+Shift+Digit1"),
+    ("mf_b_hover", "2 Lift off", "hover", "grey", "pilot_down", "mf_story", "Ctrl+Alt+Shift+Digit2"),
+    ("mf_b_liftoff", "3 Climbing away", "liftoff", "grey", "chase", "mf_story", "Ctrl+Alt+Shift+Digit3"),
+    ("mf_b_climb", "4 Climb out", "climb", "grey", "chase_wide", "mf_story", "Ctrl+Alt+Shift+Digit4"),
+    ("mf_b_high", "5 Leaving the moon", "high", "grey", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit5"),
+    ("mf_b_warp", "6 Warp", "high", "space", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit6"),
+    ("mf_b_arrive", "7 Arriving at the rust moon", "arrive", "rust", "chase", "mf_story", "Ctrl+Alt+Shift+Digit7"),
+    ("mf_b_approach", "8 Final approach", "approach", "rust", "pilot_down", "mf_story", "Ctrl+Alt+Shift+Digit8"),
+    ("mf_b_final", "9 Over the pad", "final", "rust", "under", "mf_story", "Ctrl+Alt+Shift+Digit9"),
+    ("mf_b_settled", "10 Down on the rust moon", "settled", "rust", "low_side", "mf_story", "Ctrl+Alt+Shift+Digit0"),
+]
+KEYFRAMES = VIEWS + BEATS
+FOLDERS = {"mf_views": "Views", "mf_story": "Story"}
+# Beats that fly the ship a long way glide over a flight leg, the rest over a glide.
+FLIGHT = {"mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_arrive", "mf_b_approach", "mf_b_final",
+          "mf_b_settled"}
+
+
+def preset(kid):
+    return "mf_flight_move" if kid in FLIGHT else "mf_glide"
+
+
+def keyframes(base="mf_flight"):
+    out = []
+    for kid, name, pose, world, view, _, _ in KEYFRAMES:
+        out += [{"type": "scene.create_variant", "scene_id": kid, "variant_of": base, "name": name},
+                {"type": "scene.set_camera", "scene_id": kid, "camera": CAMERAS[view]},
+                {"type": "item.set_geometry", "scene_id": kid, "item_id": "mf_ship",
+                 "geometry": rig_geometry(POSES[pose])},
+                {"type": "scene.set_transitions", "scene_id": kid, "transition_in": preset(kid)}]
+        out += [{"type": "item.set_visible", "scene_id": kid, "item_id": item, "visible": shown}
+                for item, shown in WORLDS[world].items()]
+    return out
+
+
+def filing(base="mf_flight"):
+    return ([{"type": "folder.create", "folder_id": fid, "name": name, "scene_id": base}
+             for fid, name in FOLDERS.items()]
+            + [{"type": "scene.set_folder", "scene_id": kid, "folder_id": folder}
+               for kid, _, _, _, _, folder, _ in KEYFRAMES])
+
+
+def _go(kid):
+    return {"type": "scene.switch", "scene_id": kid, "preset_id": preset(kid)}
+
+
+def _value(cid, value, fade_ms=0):
+    a = {"type": "channel.set_value", "channel_id": cid, "value": value}
+    if fade_ms:
+        a["fade_ms"] = fade_ms
+    return a
+
+
+# Step flight: (key, channel, step, ramp ms). Forward and side 50 m a step, climb 20 m,
+# turn 15 degrees (the channels' ranges, 1 km either way, are in build_scene.py).
+FLY_KEYS = [
+    ("W", "mf_fly_fwd", 0.025, 1500), ("S", "mf_fly_fwd", -0.025, 1500),
+    ("A", "mf_fly_turn", -15 / 360, 1200), ("D", "mf_fly_turn", 15 / 360, 1200),
+    ("R", "mf_fly_up", 0.01, 1200), ("F", "mf_fly_up", -0.01, 1200),
+    ("Q", "mf_fly_side", -0.025, 1500), ("E", "mf_fly_side", 0.025, 1500),
+]
+FLY_CHANNELS = ["mf_fly_fwd", "mf_fly_up", "mf_fly_turn", "mf_fly_side"]
+
+
+def hotkeys():
+    out = [{"type": "hotkey.set", "chord": key, "action": _go(kid)}
+           for kid, _, _, _, _, _, key in KEYFRAMES]
+    out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+Key" + key,
+             "action": {"type": "channel.nudge", "channel_id": cid, "by": by, "fade_ms": ms}}
+            for key, cid, by, ms in FLY_KEYS]
+    # X puts the ship back on its keyframe's pose (each flight channel back to the middle).
+    # A hotkey runs one action, so it takes four: Ctrl+Alt+X and Ctrl+Alt+Shift+X/C/V.
+    for chord, cid in zip(["Ctrl+Alt+KeyX", "Ctrl+Alt+Shift+KeyX", "Ctrl+Alt+Shift+KeyC", "Ctrl+Alt+Shift+KeyV"],
+                          FLY_CHANNELS):
+        out.append({"type": "hotkey.set", "chord": chord, "action": _value(cid, 0.5, 1500)})
+    out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+KeyG", "action": _value("mf_gear", 1.0)},
+            {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyW", "action": _value("mf_warp", 1.0, 2500)},
+            {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyQ", "action": _value("mf_warp", 0.0, 1500)}]
+    return out
+
+
+# ---- the show ----
+SEC = 1000
+# (bookmark id, name, length, [(offset ms, keyframe ID or an action)], note)
+CHAPTERS = [
+    ("landed", "Landed on the grey moon", 14 * SEC, [
+        (0, "mf_b_landed"),
+        (0, _value("mf_gear", 0.0)),
+        (0, _value("mf_warp", 0.0)),
+        (7 * SEC, "mf_v_low"),
+    ],
+     "The KR-417 sits on its tripod gear on a grey moon. It is one glTF model, hull and "
+     "interior together, lit by a low sun that throws the crater rims into long shadows."),
+    ("aboard", "Aboard", 24 * SEC, [
+        (0, "mf_v_cargo"),
+        (6 * SEC, "mf_v_crew_fwd"),
+        (12 * SEC, "mf_v_cockpit_back"),
+        (18 * SEC, "mf_v_pilot"),
+    ],
+     "Inside: the cargo bay, forward through the crew cabin to the cockpit, and into the "
+     "pilot's seat. Each stop is a keyframe of the scene, so a key or a note glides there."),
+    ("liftoff", "Lift off", 16 * SEC, [
+        (0, "mf_v_pilot"),
+        (1 * SEC, _value("mf_gear", 1.0)),
+        (2 * SEC, "mf_b_hover"),
+        (6 * SEC, "mf_b_liftoff"),
+    ],
+     "Gear up, and lift off. The camera rides with the ship, so the seat stays put while "
+     "the moon drops away below."),
+    ("climb", "Climb out", 18 * SEC, [
+        (0, "mf_b_climb"),
+        (9 * SEC, "mf_b_high"),
+    ],
+     "Climbing out over the craters, then up and away until the moon is a curve below."),
+    ("warp", "Warp", 14 * SEC, [
+        (0, "mf_b_warp"),
+        (500, _value("mf_warp", 1.0, 2500)),
+    ],
+     "Warp. The stars stream past; nothing else is out here."),
+    ("arrive", "Arriving at the rust moon", 16 * SEC, [
+        (0, _value("mf_warp", 0.0, 1500)),
+        (1500, "mf_b_arrive"),
+    ],
+     "Dropping out over a rust-red moon, with a ringed giant in its sky."),
+    ("approach", "Approach and landing", 24 * SEC, [
+        (0, "mf_b_approach"),
+        (9 * SEC, "mf_b_final"),
+        (17 * SEC, "mf_b_settled"),
+    ],
+     "Down through the approach, over the pad, and settled on the rust moon."),
+]
+
+
+def _build():
+    bookmarks, cues, markers = [], [], []
+    t = 0
+    for bid, name, length, beats, note in CHAPTERS:
+        bookmarks.append({"bookmark_id": "mf_" + bid, "name": name, "at_ms": t, "note": note})
+        for n, (off, what) in enumerate(beats):
+            if isinstance(what, str):
+                markers.append({"marker_id": f"mf_{bid}_{n}", "at_ms": t + off,
+                                "keyframe_id": what, "preset_id": preset(what)})
+            else:
+                cues.append({"cue_id": f"mf_{bid}_{n}", "at_ms": t + off, "action": what})
+        t += length
+    return {
+        "show_id": "mf_story",
+        "name": "Moon flight",
+        "program": [{"clip_id": "mf_c_flight", "scene_id": "mf_flight", "length_ms": t}],
+        "keyframes": markers,
+        "sequences": [{"track_id": "s1", "name": "Gear and warp", "cues": cues}],
+        "bookmarks": bookmarks,
+        "end": {"type": "go_to", "bookmark_id": "mf_landed"},
+        "next_monitor": "still",
+    }, t
+
+
+SHOW, LENGTH_MS = _build()
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(SHOW, indent=1))
+    print(f"{LENGTH_MS / 1000:.0f} s, {len(SHOW['bookmarks'])} bookmarks, S = {S}")
