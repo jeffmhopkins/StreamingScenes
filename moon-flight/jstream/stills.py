@@ -23,8 +23,6 @@ WAIT = float(os.environ.get("WAIT", "4"))
 def main(out, only):
     os.makedirs(out, exist_ok=True)
     init()
-    op({"type": "transition.create", "preset_id": "mf_cut", "name": "Moon flight cut",
-        "kind": "cut", "duration_ms": 0, "easing": "linear"}, quiet=True)
     for kid, name, *_ in story.KEYFRAMES:
         if only and kid not in only:
             continue

@@ -20,7 +20,8 @@
     "metallic": 0.0,
     "grit": 1.0,
     "pebbles": 0.5,
-    "tile_m": 6,
+    "tile_m": 20,
+    "mottle": 0.22,
     "pad_m": 12,
     "grid": 448
   },

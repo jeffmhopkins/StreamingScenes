@@ -15,7 +15,8 @@ What it makes, all with IDs that start `mf_` (story.py has the views and the sho
 - `mf_flight`, the 3D scene: the sky, the two suns, the two grounds (grey moon and rust moon,
   from ../ground), and the ship group.
 - A keyframe of `mf_flight` per view and per story beat, filed in folders, each glided to
-  with the `mf_glide` Move and on a hotkey.
+  with the `mf_glide` Move and on a hotkey, and the keyframes the show cuts to where it
+  goes between a seat inside the hull and a view outside (the `mf_cut` transition).
 - Channels the show and the hotkeys move: the warp, the gear, and the step-flight channels
   that move the ship (Ctrl+Alt+W/S forward and back, A/D turn, R/F climb and sink, Q/E
   slide, X and Ctrl+Alt+Shift+X/C/V recentre).
@@ -221,6 +222,8 @@ must(op({"type": "transition.create", "preset_id": "mf_glide", "name": "Moon fli
 must(op({"type": "transition.create", "preset_id": "mf_flight_move", "name": "Moon flight: a flight leg",
          "kind": "move", "duration_ms": story.FLIGHT_MS,
          "easing": {"cubic_bezier": {"x1": 0.45, "y1": 0.0, "x2": 0.55, "y2": 1.0}}}), "flight move")
+must(op({"type": "transition.create", "preset_id": "mf_cut", "name": "Moon flight cut",
+         "kind": "cut", "duration_ms": 0, "easing": "linear"}), "cut")
 must(batch(story.keyframes(), "keyframes"), "keyframes")
 text, ok = batch(story.filing(), "folders")
 if not ok:

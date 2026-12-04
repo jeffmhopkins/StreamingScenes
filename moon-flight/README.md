@@ -117,6 +117,12 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 | Arriving at the rust moon | Drop out over the rust moon, with the ringed giant in the sky |
 | Approach and landing | Approach, over the pad, and down |
 
+Where the show goes between a seat inside the hull and a view outside it, it cuts instead
+of gliding, so the camera never flies through the hull: it cuts to the new view with the
+ship still where it was, then the beat's Move flies the ship on from there. Those extra
+keyframes are in the scene's **Show cuts** folder. The view and beat hotkeys always glide,
+so pressing an outside view from a seat inside glides the camera out through the hull.
+
 At its end the show goes back to the first bookmark.
 
 ### Channels
@@ -150,15 +156,23 @@ python3 moon-flight/ground/make_ground.py --all          # every preset not mark
 | `ice_moon` | A pale, smoother, shinier icy moon with blue-grey plains | no |
 
 Each ground reaches 40 km from its landing pad, on a grid that is about 0.3 m apart at the pad
-and coarser toward the edge (about 200,000 vertices, 17.6 MB). The pad is flat and sits at the
-model's origin. Fine grit comes from a tiling detail texture and normal map. Craters, hills,
-plains and bright rims are in the mesh and its vertex colours. Because the base colour is in
+and coarser toward the edge (about 200,000 vertices, 20 MB). The pad is flat and sits at the
+model's origin. Fine grit and pebbles come from a detail texture and normal map that repeat
+every `tile_m` metres (20 m). The detail texture holds only small features, a sixteenth of
+the tile or less, so its repeats don't line up into a visible grid when the ground is seen
+from altitude. Everything larger is in the mesh and its vertex colours: craters, hills,
+plains, bright rims, and a blotchy `mottle` of colour around the pad. Because the base colour is in
 the vertex colours, the ground's model **Color** setting tints it live, and a value binding
 or keyframe can change that tint. Roughness and metallic are baked into the file. To change
 them live, JStream would need to let a model's own materials take those settings (see
 [Limits](#limits)).
 
 ## Limits
+
+The story's keyframe Moves fly the ship over the ground, so they need a JStream build that
+draws the models of a Move in depth against each other. An older build draws each model of
+a Move in its own layer with no depth test against the others, and the moon can show in
+front of the ship until the Move ends.
 
 These are things JStream can't do yet. The scene works around them, and each one is a
 general engine feature rather than something specific to this scene.

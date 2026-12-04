@@ -107,19 +107,28 @@ BEATS = [
     ("mf_b_settled", "10 Down on the rust moon", "settled", "rust", "low_side", "mf_story", "Ctrl+Alt+Shift+Digit0"),
 ]
 KEYFRAMES = VIEWS + BEATS
-FOLDERS = {"mf_views": "Views", "mf_story": "Story"}
+FOLDERS = {"mf_views": "Views", "mf_story": "Story", "mf_cuts": "Show cuts"}
 # Beats that fly the ship a long way glide over a flight leg, the rest over a glide.
 FLIGHT = {"mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_arrive", "mf_b_approach", "mf_b_final",
           "mf_b_settled"}
 
 
+# Seats inside the hull. A glide between one of these and a view outside would fly the
+# camera through the hull, so the show cuts there instead (see _build).
+INSIDE = {"pilot", "pilot_down", "cockpit_back", "crew_fwd", "crew_aft", "cargo"}
+# How long after a cut through the hull the beat's own Move starts.
+CUT_LEAD_MS = 100
+
+
 def preset(kid):
+    if kid in CUT_IDS:
+        return "mf_cut"
     return "mf_flight_move" if kid in FLIGHT else "mf_glide"
 
 
 def keyframes(base="mf_flight"):
     out = []
-    for kid, name, pose, world, view, _, _ in KEYFRAMES:
+    for kid, name, pose, world, view, _, _ in KEYFRAMES + CUTS:
         out += [{"type": "scene.create_variant", "scene_id": kid, "variant_of": base, "name": name},
                 {"type": "scene.set_camera", "scene_id": kid, "camera": CAMERAS[view]},
                 {"type": "item.set_geometry", "scene_id": kid, "item_id": "mf_ship",
@@ -134,7 +143,7 @@ def filing(base="mf_flight"):
     return ([{"type": "folder.create", "folder_id": fid, "name": name, "scene_id": base}
              for fid, name in FOLDERS.items()]
             + [{"type": "scene.set_folder", "scene_id": kid, "folder_id": folder}
-               for kid, _, _, _, _, folder, _ in KEYFRAMES])
+               for kid, _, _, _, _, folder, _ in KEYFRAMES + CUTS])
 
 
 def _go(kid):
@@ -229,16 +238,36 @@ CHAPTERS = [
 
 
 def _build():
-    bookmarks, cues, markers = [], [], []
-    t = 0
+    """The show, and the extra keyframes it cuts to. Where a beat goes from a seat inside
+    the hull to a view outside it, or back, the show cuts instead of gliding: to the beat's
+    view where the ship still is (a keyframe of CUTS), and the beat's own Move starts
+    CUT_LEAD_MS later and flies the ship on from there."""
+    by_id = {k[0]: k for k in KEYFRAMES}
+    bookmarks, cues, markers, cuts = [], [], [], []
+    t, prev = 0, None
     for bid, name, length, beats, note in CHAPTERS:
         bookmarks.append({"bookmark_id": "mf_" + bid, "name": name, "at_ms": t, "note": note})
         for n, (off, what) in enumerate(beats):
-            if isinstance(what, str):
-                markers.append({"marker_id": f"mf_{bid}_{n}", "at_ms": t + off,
-                                "keyframe_id": what, "preset_id": preset(what)})
-            else:
-                cues.append({"cue_id": f"mf_{bid}_{n}", "at_ms": t + off, "action": what})
+            at = t + off
+            if not isinstance(what, str):
+                cues.append({"cue_id": f"mf_{bid}_{n}", "at_ms": at, "action": what})
+                continue
+            kid, _, pose, world, view, _, _ = by_id[what]
+            how = preset(what)
+            if prev and (by_id[prev][4] in INSIDE) != (view in INSIDE):
+                _, _, was_pose, was_world, _, _, _ = by_id[prev]
+                if (was_pose, was_world) == (pose, world):
+                    how = "mf_cut"
+                else:
+                    cut = f"{kid}_cut"
+                    cuts.append((cut, f"Cut to {by_id[what][1]}", was_pose, was_world, view,
+                                 "mf_cuts", None))
+                    markers.append({"marker_id": f"mf_{bid}_{n}_cut", "at_ms": at,
+                                    "keyframe_id": cut, "preset_id": "mf_cut"})
+                    at += CUT_LEAD_MS
+            markers.append({"marker_id": f"mf_{bid}_{n}", "at_ms": at,
+                            "keyframe_id": what, "preset_id": how})
+            prev = what
         t += length
     return {
         "show_id": "mf_story",
@@ -249,10 +278,12 @@ def _build():
         "bookmarks": bookmarks,
         "end": {"type": "go_to", "bookmark_id": "mf_landed"},
         "next_monitor": "still",
-    }, t
+    }, t, cuts
 
 
-SHOW, LENGTH_MS = _build()
+CUT_IDS = set()
+SHOW, LENGTH_MS, CUTS = _build()
+CUT_IDS = {k[0] for k in CUTS}
 
 if __name__ == "__main__":
     import json

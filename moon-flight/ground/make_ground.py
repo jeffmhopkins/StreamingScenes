@@ -40,6 +40,8 @@ Settings (presets.json):
 - `grit`: how strong the fine detail is in the normal map, 0 to 2.
 - `pebbles`: how many pebbles the detail texture shows, 0 to 1.
 - `tile_m`: how many metres the detail texture spans before it repeats.
+- `mottle`: how much the colour is blotched at a metre to tens of metres near the pad,
+  which hides the detail texture's repeats, 0 to 1.
 - `pad_m`: the flat landing pad's radius, in metres.
 - `grid`: vertices along each side.
 """
@@ -55,7 +57,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRESETS = os.path.join(HERE, "presets.json")
-TEXTURE = 1024
+TEXTURE = 2048
 
 
 def presets():
@@ -113,13 +115,16 @@ def fbm(x, z, cell, seed, octaves=5, gain=0.5):
     return total / norm
 
 
-def tiling_noise(n, rng, slope):
-    """A tileable n x n field of noise whose spectrum falls as 1/f^slope, 0 mean, unit std."""
+def tiling_noise(n, rng, slope, low=0):
+    """A tileable n x n field of noise whose spectrum falls as 1/f^slope, 0 mean, unit std.
+    Waves of fewer than `low` cycles across the tile are left out."""
     white = rng.standard_normal((n, n))
     f = np.fft.fftfreq(n)
     fr = np.sqrt(f[:, None] ** 2 + f[None, :] ** 2)
     fr[0, 0] = 1.0
-    field = np.real(np.fft.ifft2(np.fft.fft2(white) / fr ** slope))
+    spectrum = np.fft.fft2(white) / fr ** slope
+    spectrum[fr * n < low] = 0.0
+    field = np.real(np.fft.ifft2(spectrum))
     return (field - field.mean()) / field.std()
 
 
@@ -222,6 +227,10 @@ def build(p):
     wander = 1.0 + p["variation"] * 0.35 * fbm(X, Z, 300.0, p["seed"] + 9, octaves=5)
     col = col * wander[..., None]
     col = col * (1.0 + p["rim_brightness"] * 0.9 * bright[..., None])
+    # Mottling at a metre to tens of metres, where the grid is fine enough to carry it (near
+    # the pad), so the tiling detail texture doesn't read as a repeating pattern there.
+    mottle = 0.6 * fbm(X, Z, 9.0, p["seed"] + 11, octaves=3) + 0.4 * fbm(X, Z, 1.7, p["seed"] + 13, octaves=2)
+    col = col * (1.0 + p["mottle"] * mottle * np.clip(1.5 - R / 1500.0, 0.0, 1.0))[..., None]
     col = np.clip(col, 0.0, 1.0)
 
     pos = np.stack([X, H, Z], axis=-1).reshape(-1, 3).astype(np.float32)
@@ -247,22 +256,26 @@ def detail_maps(p):
     """The tiling detail: a near-white albedo with grit and pebbles, and its normal map."""
     rng = np.random.default_rng(p["seed"] + 1)
     n = TEXTURE
-    grit = tiling_noise(n, rng, 0.9)
-    mid = tiling_noise(n, rng, 1.6)
+    # Only small detail: nothing wider than a sixteenth of the tile, so seen from far off,
+    # where the tile is small on screen, nothing in it lines up into a visible grid. The
+    # ground's own colour and shape carry everything larger.
+    grit = tiling_noise(n, rng, 0.9, low=16)
+    mid = tiling_noise(n, rng, 1.6, low=16)
     height = 0.6 * mid + 0.4 * grit
     shade = np.zeros((n, n))
     # Pebbles: small round bumps, wrapped at the edges so the tile repeats.
-    count = int(p["pebbles"] * 900)
-    yy, xx = np.mgrid[0:n, 0:n]
+    count = int(p["pebbles"] * 900 * (n / 1024) ** 2)
     for _ in range(count):
         cx, cy = rng.random() * n, rng.random() * n
-        r = (rng.random() ** 3) * 10 + 1.5
-        dx = (xx[0] - cx + n / 2) % n - n / 2
-        dy = (yy[:, 0] - cy + n / 2) % n - n / 2
-        d2 = dy[:, None] ** 2 + dx[None, :] ** 2
+        r = ((rng.random() ** 3) * 10 + 1.5) * n / 1024
+        # Only the pebble's own square, wrapped at the edges.
+        xs = np.arange(int(cx - r) - 1, int(cx + r) + 2)
+        ys = np.arange(int(cy - r) - 1, int(cy + r) + 2)
+        d2 = (ys[:, None] - cy) ** 2 + (xs[None, :] - cx) ** 2
         bump = np.clip(1.0 - d2 / (r * r), 0, None)
-        height += 2.5 * np.sqrt(bump)
-        shade += (rng.random() - 0.4) * 0.5 * (bump > 0)
+        win = np.ix_(ys % n, xs % n)
+        height[win] += 2.5 * np.sqrt(bump)
+        shade[win] += (rng.random() - 0.4) * 0.5 * (bump > 0)
     albedo = 0.82 + 0.06 * grit + 0.05 * mid + 0.08 * np.clip(shade, -1, 1)
     albedo = np.clip(albedo, 0, 1)
     rgb = (np.stack([albedo] * 3, axis=-1) * 255).astype(np.uint8)
