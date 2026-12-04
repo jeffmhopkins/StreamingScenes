@@ -1,0 +1,44 @@
+# KR-417 interior v3 walkthrough (fore to aft), re-rendered 2026-12-04 after the A-pillar slim, interior detail pass and texture-budget rebuild. 1280×720, 64 spp, 36 mm horizontal sensor.
+# Human-eye policy: perspective views use 18–28 mm FF; walkthrough caps at ~90° H / ~50–65° V.
+# Columns: index, output stem, camera, glb (closed|open), title, lens_mm, hfov_deg, vfov_deg, notes
+01	01_pilot_pov	pilot_pov	closed	Pilot POV	20	84.0	53.7	seated pilot eye (z = deck + 1.22 m)
+02	02_pilot_pov_human	pilot_pov_human	closed	Pilot POV, human-eye (~90° H)	18	90.0	58.7	replaces 7 mm ultra-wide; same seated eye as 01; side monitors covered by 03/04
+03	03_pilot_look_left	pilot_look_left	closed	Pilot looking left	18	90.0	58.7	seated eye, turned to the side monitor
+04	04_pilot_look_right	pilot_look_right	closed	Pilot looking right	18	90.0	58.7	seated eye, turned to the side monitor
+05	05_overhead	overhead	closed	Overhead panel	18	90.0	58.7	tighter detail / looking-up shot
+06	06_overhead_side	overhead_side	closed	Overhead panel, from the side	20	84.0	53.7	tighter detail / looking-up shot
+07	07_mon_left	mon_left	closed	Left side monitor	28	65.5	39.8	detail close-up
+08	08_mon_right	mon_right	closed	Right side monitor	28	65.5	39.8	detail close-up
+09	09_sidewin_port	ck_sidewin_port	closed	Port side window	18	90.0	58.7	
+10	10_sidewin_stbd	ck_sidewin_stbd	closed	Starboard side window	18	90.0	58.7	
+11	11_sidewin_aft	ck_sidewin_aft	closed	Side window, looking aft	18	90.0	58.7	
+12	12_cockpit_wide	cockpit_wide	closed	Cockpit from the hatch	18	90.0	58.7	
+13	13_cockpit_aft	cockpit_aft	closed	Cockpit looking aft	18	90.0	58.7	
+14	14_armrest_port	armrest_port	closed	Port console side	24	73.7	45.7	detail close-up
+15	15_armrest_stbd	armrest_stbd	closed	Starboard console side	24	73.7	45.7	detail close-up
+16	16_hatch	hatch	closed	Crew hatch, from the cabin	18	90.0	58.7	
+17	17_hatch_through	hatch_open	closed	Through the hatch into the cockpit	18	90.0	58.7	
+18	18_crew_fwd	crew	closed	Crew cabin, looking forward	18	90.0	58.7	
+19	19_crew_aft	crew_aft	closed	Crew cabin, looking aft	18	90.0	58.7	
+20	20_crew_win	crew_win	closed	Crew window	18	90.0	58.7	
+21	21_crew_win_close	crew_win_close	closed	Crew window, close	18	90.0	58.7	
+22	22_cargo_fore	cargo_bay	closed	Cargo bay from forward, looking aft	18	90.0	58.7	
+23	23_cargo_aft	cargo_fwd	closed	Cargo bay from aft, looking forward	18	90.0	58.7	
+24	24_cargo_hero	cargo_hero	closed	Cargo bay, aisle view	18	90.0	58.7	
+25	25_cargo_win	cargo_win	closed	Cargo window	18	90.0	58.7	
+26	26_engine_door	engine_door	closed	Engine-room door	20	84.0	53.7	
+27	27_ladder	ladder	closed	Ladder and engine-room door	18	90.0	58.7	
+28	28_ladder_up	ladder_up	closed	Roof hatch from below	18	90.0	58.7	
+29	29_ramp_inside	ramp_inside	closed	Ramp well, leaves closed	18	90.0	58.7	
+30	30_ramp_outside	ramp_outside	closed	Belly ramp, closed, from outside	30	61.9	37.3	exterior
+31	31_ramp_open_inside	ramp_open_inside	open	Ramp well, open, from inside	18	90.0	58.7	
+32	32_ramp_open_outside	ramp_open_outside	open	Ramp open, from outside	22	78.6	49.4	exterior
+33	33_cutaway_top	cutaway_top	closed	Top cutaway	ortho	—	—	orthographic scale 15.5 m (diagram, not a human-eye view)
+34	34_cutaway_side	cutaway_side	closed	Side cutaway	ortho	—	—	orthographic scale 15.5 m (diagram, not a human-eye view)
+35	35_ceiling_up	ceiling_up	closed	Cockpit ceiling, looking up	24	73.7	45.7	looking up; already in human-eye range, not re-lensed
+36	36_ceiling_cargo	ceiling_cargo	closed	Cargo ceiling, looking aft	18	90.0	58.7	detail pass: inset frames, stringers, vents, pad-eyes (before: before_detail/)
+37	37_ceiling_crew	ceiling_crew	closed	Crew-cabin ceiling, looking aft	18	90.0	58.7	detail pass (before: before_detail/)
+38	38_pilot_apillar_l	pilot_apillar_l	closed	Pilot eye, left A-pillar and forward sliver pane	18	90.0	58.7	slimmed pillar (before: before_apillar/)
+39	39_pilot_apillar_r	pilot_apillar_r	closed	Pilot eye, right A-pillar and forward sliver pane	18	90.0	58.7	slimmed pillar (before: before_apillar/)
+# Landing-gear PROPOSAL views (NOT part of the walkthrough, separate model out-models/proposals/kr417_ramp_open_gear_PROPOSAL.glb): see ../gear_proposal/
+# gear_aft34 20 mm 84.0 H; gear_fwd34 20 mm 84.0 H; gear_front 22 mm 78.6 H; gear_rear 18 mm 90.0 H; gear_ramp_tip 20 mm 84.0 H; eye 1.65 m above ground; gear_side/front/xray-below orthographic (diagrams); stowed_underside 18 mm, _fwd/_aft 20 mm (cameras below the hull, not eye height)
