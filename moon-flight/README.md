@@ -113,7 +113,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 
 ### The show
 
-**Moon flight** runs for 2:33 and has seven pausing bookmarks:
+**Moon flight** runs for 2:36 and has seven pausing bookmarks:
 
 | Bookmark | What happens |
 |---|---|
