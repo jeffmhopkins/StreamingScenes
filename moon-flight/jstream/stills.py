@@ -29,6 +29,10 @@ def main(out, only):
         # The engines burn in the beats that fly.
         thrust = 1.0 if kid in story.FLIGHT or kid == "mf_b_dropout" else 0.45 if kid == "mf_b_hover" else 0.0
         op({"type": "channel.set_value", "channel_id": "mf_thrust", "value": thrust})
+        # The gear is up from lift-off until over the pad. Each item's clip has long
+        # since played to its end, so showing one is enough.
+        op({"type": "channel.set_value", "channel_id": "mf_gear_down",
+            "value": 0.0 if kid in story.GEAR_UP else 1.0})
         op({"type": "scene.switch", "scene_id": kid, "preset_id": "mf_cut"})
         time.sleep(WAIT)
         path = os.path.join(out, kid + ".png")

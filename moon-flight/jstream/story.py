@@ -45,7 +45,8 @@ CAMERAS = {
     "low_side": cam((5.0, -1.4, 16.0), (-0.5, -0.2, 0.0), 42),
     "chase": cam((-24.0, 5.0, 7.0), (1.5, 0.0, 0.0), 44),
     "chase_wide": cam((-60.0, 18.0, 30.0), (0.0, -2.0, 0.0), 40),
-    "under": cam((6.0, -9.0, 12.0), (0.0, -0.5, 0.0), 44),
+    # Under the ship, looking up at the gear as it comes down.
+    "under": cam((1.5, -7.5, 4.5), (-0.6, -1.4, 0.0), 64),
 }
 
 
@@ -54,8 +55,6 @@ def camera(name):
 
 
 # ---- where the ship is: world metres, heading (degrees, 0 = nose to -z), pitch (nose up) ----
-# Touchdown on the rust moon: the gear can't come down again in this JStream (README), so the
-# ship settles on its belly, a little lower than on its gear.
 POSES = {
     "landed": ((0.0, 0.0, 0.0), 0.0, 0.0),
     "hover": ((0.0, 18.0, 0.0), 0.0, 2.0),
@@ -72,8 +71,8 @@ POSES = {
     "arrive": ((0.0, 3800.0, 11000.0), 0.0, -9.0),
     "descent": ((0.0, 1500.0, 5000.0), 0.0, -8.0),
     "approach": ((0.0, 380.0, 1300.0), 0.0, -6.0),
-    "final": ((0.0, 22.0, 70.0), 0.0, 0.0),
-    "settled": ((0.0, -0.6, 0.0), 0.0, 0.0),
+    "final": ((0.0, 20.0, 14.0), 0.0, 0.0),
+    "settled": ((0.0, 0.0, 0.0), 0.0, 0.0),
 }
 
 
@@ -151,6 +150,9 @@ CUT_LEAD_MS = 100
 # Beats the show cuts to: dropping out of warp shows the rust moon there at once, and the
 # arrival cuts from the globe far off to a few km over its ground.
 CUT_BEATS = {"mf_b_dropout", "mf_b_arrive"}
+# Beats whose view the show cuts to, like a cut through the hull, before their Move: the
+# touchdown cuts from under the ship to the side.
+CUT_VIEW_BEATS = {"mf_b_settled"}
 
 
 def preset(kid):
@@ -202,6 +204,27 @@ def _go(kid):
     return {"type": "scene.switch", "scene_id": kid, "preset_id": preset(kid)}
 
 
+# The gear: the ship is two items, one playing `Gear_Retract` and one `Gear_Extend`
+# (build_scene.py), and Ship.Gear down shows one. Each timeline restarts one's source, so
+# its clip plays from the start, and shows it.
+GEAR_ITEMS = {"up": "mf_ship_model", "down": "mf_ship_land"}
+# The beats between lift-off and the gear coming down over the pad.
+GEAR_UP = {"mf_b_hover", "mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_warp", "mf_b_dropout",
+           "mf_b_closing", "mf_b_arrive", "mf_b_descent", "mf_b_approach"}
+
+
+def gear_timelines(base="mf_flight"):
+    return [{"type": "timeline.set", "scene_id": base, "timeline": {
+        "timeline_id": f"mf_gear_{way}", "name": f"Gear {way}", "duration_ms": 100,
+        "cues": [{"at_ms": 0, "action": {"type": "source.restart", "source_id": item}},
+                 {"at_ms": 0, "action": _value("mf_gear_down", float(way == "down"))}]}}
+        for way, item in GEAR_ITEMS.items()]
+
+
+def _gear(way):
+    return {"type": "timeline.play", "timeline_id": f"mf_gear_{way}"}
+
+
 def _value(cid, value, fade_ms=0):
     a = {"type": "channel.set_value", "channel_id": cid, "value": value}
     if fade_ms:
@@ -231,7 +254,8 @@ def hotkeys():
     for chord, cid in zip(["Ctrl+Alt+KeyX", "Ctrl+Alt+Shift+KeyX", "Ctrl+Alt+Shift+KeyC", "Ctrl+Alt+Shift+KeyV"],
                           FLY_CHANNELS):
         out.append({"type": "hotkey.set", "chord": chord, "action": _value(cid, 0.5, 1500)})
-    out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+KeyG", "action": _value("mf_gear", 1.0)},
+    out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+KeyG", "action": _gear("up")},
+            {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyG", "action": _gear("down")},
             {"type": "hotkey.set", "chord": "Ctrl+Alt+KeyT", "action": _value("mf_thrust", 1.0, 1000)},
             {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyT", "action": _value("mf_thrust", 0.0, 1000)},
             {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyW", "action": _value("mf_warp", 1.0, 2500)},
@@ -245,7 +269,8 @@ SEC = 1000
 CHAPTERS = [
     ("landed", "Landed on the grey moon", 14 * SEC, [
         (0, "mf_b_landed"),
-        (0, _value("mf_gear", 0.0)),
+        # On its gear: the gear-down item, held at its clip's end, without a restart.
+        (0, _value("mf_gear_down", 1.0)),
         (0, _value("mf_warp", 0.0)),
         (0, _value("mf_thrust", 0.0)),
         (7 * SEC, "mf_v_low"),
@@ -262,7 +287,7 @@ CHAPTERS = [
      "pilot's seat. Each stop is a keyframe of the scene, so a key or a note glides there."),
     ("liftoff", "Lift off", 16 * SEC, [
         (0, "mf_v_pilot"),
-        (1 * SEC, _value("mf_gear", 1.0)),
+        (1 * SEC, _gear("up")),
         (2 * SEC, _value("mf_thrust", 0.45, 1500)),
         (2 * SEC, "mf_b_hover"),
         (6 * SEC, _value("mf_thrust", 1.0, 2000)),
@@ -291,14 +316,18 @@ CHAPTERS = [
      "closing on it, then a few km over its ground and coming down."),
     # Each beat starts once the Move before it has ended: a Move that starts while another
     # runs loses the ship (README, Limits).
-    ("approach", "Approach and landing", 28 * SEC, [
+    ("approach", "Approach and landing", 33 * SEC, [
         (0, "mf_b_approach"),
+        # Under the ship, looking up as the gear comes down.
         (9500, "mf_b_final"),
+        (9500, _value("mf_thrust", 0.45, 3000)),
+        (12 * SEC, _gear("down")),
+        # Then from the side, down onto the gear.
         (19 * SEC, "mf_b_settled"),
-        (19 * SEC, _value("mf_thrust", 0.45, 3000)),
-        (25 * SEC, _value("mf_thrust", 0.0, 2000)),
+        (27 * SEC, _value("mf_thrust", 0.0, 1500)),
     ],
-     "Down through the approach, over the pad, and settled on the rust moon."),
+     "Down through the approach, the gear coming down under the ship over the pad, and "
+     "from the side, touchdown on the rust moon."),
 ]
 
 
@@ -319,7 +348,8 @@ def _build():
                 continue
             kid, _, pose, world, view, _, _ = by_id[what]
             how = preset(what)
-            if prev and what not in CUT_BEATS and (by_id[prev][4] in INSIDE) != (view in INSIDE):
+            through = (by_id[prev][4] in INSIDE) != (view in INSIDE) if prev else False
+            if prev and what not in CUT_BEATS and (through or what in CUT_VIEW_BEATS):
                 _, _, was_pose, was_world, _, _, _ = by_id[prev]
                 if (was_pose, was_world) == (pose, world):
                     how = "mf_cut"
