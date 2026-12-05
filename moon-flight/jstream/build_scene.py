@@ -57,24 +57,61 @@ GLOBES = {"mf_globe_b": ("Rust moon (globe)", "rust_moon")}
 GLOBE_SINK_M = 60.0
 # The main engines' exhaust (../plume/make_plume.py): along -x from each nozzle.
 PLUME = os.path.normpath(os.path.join(HERE, "..", "plume", "plume.glb"))
+# Dark strips that close the gap the model leaves down each windscreen pillar.
+PILLAR_FILL = os.path.normpath(os.path.join(HERE, "..", "ship", "pillar_fill.glb"))
 # The two main engine nozzles on the ship's stern, metres in the ship's space.
 NOZZLES = {"mf_plume_l": (-6.92, 0.47, -0.46), "mf_plume_r": (-6.92, 0.47, 0.46)}
 # Where the landing pad is below the ship's origin: the gear's pads (kr417-interior README).
 PAD_Y = -2.4363
 
 
+def _node_matrix(n):
+    """A glTF node's local transform, as a 4x4 list of rows."""
+    if "matrix" in n:
+        m = n["matrix"]
+        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
+    x, y, z, w = n.get("rotation", [0.0, 0.0, 0.0, 1.0])
+    sx, sy, sz = n.get("scale", [1.0, 1.0, 1.0])
+    tx, ty, tz = n.get("translation", [0.0, 0.0, 0.0])
+    r = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    return [[r[i][0] * sx, r[i][1] * sy, r[i][2] * sz, (tx, ty, tz)[i]] for i in range(3)] + [
+        [0.0, 0.0, 0.0, 1.0]]
+
+
+def _mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+
+
 def bounds(path):
-    """A glb's bounds in metres, from its position accessors (no node transforms)."""
+    """A glb's bounds in metres, through its nodes' transforms, as JStream fits it: each
+    mesh's box corners carried into the scene's space."""
     with open(path, "rb") as f:
         data = f.read()
     length = struct.unpack_from("<I", data, 12)[0]
     g = json.loads(data[20:20 + length])
     lo, hi = [1e9] * 3, [-1e9] * 3
-    for mesh in g["meshes"]:
-        for prim in mesh["primitives"]:
-            a = g["accessors"][prim["attributes"]["POSITION"]]
-            lo = [min(x, y) for x, y in zip(lo, a["min"])]
-            hi = [max(x, y) for x, y in zip(hi, a["max"])]
+
+    def visit(i, parent):
+        nonlocal lo, hi
+        node = g["nodes"][i]
+        m = _mul(parent, _node_matrix(node))
+        if "mesh" in node:
+            for prim in g["meshes"][node["mesh"]]["primitives"]:
+                a = g["accessors"][prim["attributes"]["POSITION"]]
+                for corner in ([x, y, z] for x in (a["min"][0], a["max"][0])
+                               for y in (a["min"][1], a["max"][1])
+                               for z in (a["min"][2], a["max"][2])):
+                    p = [sum(m[r][k] * corner[k] for k in range(3)) + m[r][3] for r in range(3)]
+                    lo = [min(u, v) for u, v in zip(lo, p)]
+                    hi = [max(u, v) for u, v in zip(hi, p)]
+        for c in node.get("children", []):
+            visit(c, m)
+
+    ident = [[float(r == c) for c in range(4)] for r in range(4)]
+    for root in g["scenes"][g.get("scene", 0)]["nodes"]:
+        visit(root, ident)
     return lo, hi
 
 
@@ -163,6 +200,11 @@ ed = [
      "geometry": model_geometry(SHIP, gp)},
     {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": "mf_ship_model", "motion": [
         drive("gear", "mf_gear", "source", 0.0, 1.0, source_param="animation_speed")]},
+    # The windscreen pillars' gap filled, in the model's own frame.
+    src("mf_pillar_fill", "Windscreen pillar fill", "model", {"file": asset(PILLAR_FILL), "lighting": "scene",
+                                                              "casts_shadows": False}),
+    {"type": "item.add", "scene_id": "mf_ship", "item_id": "mf_pillar_fill",
+     "source_id": "mf_pillar_fill", "geometry": model_geometry(PILLAR_FILL, gp)},
     # The engines' plumes, added on top of what is behind them; Ship.Thrust fades them.
     src("mf_plume", "Engine plume", "model", {"file": asset(PLUME), "lighting": "unlit",
                                                "casts_shadows": False, "receives_shadows": False}),
@@ -201,6 +243,10 @@ ed = [
                                                 "shadows": True, "shadow_softness": 0.15}),
     src("mf_sun_b", "Rust moon sun", "light", {"type": "directional", "color": "#ffd2a6", "intensity": 4.0,
                                                 "shadows": True, "shadow_softness": 0.2}),
+    # The same sun high over the rust moon, casting no shadow: from kilometres up the ship's
+    # shadow map would lay a black blot on the ground far bigger than its real shadow.
+    src("mf_sun_b_high", "Rust moon sun (high up)", "light", {"type": "directional", "color": "#ffd2a6",
+                                                              "intensity": 4.0, "shadows": False}),
     src("mf_ambient", "Moon flight fill", "light", {"type": "ambient", "color": "#8aa0c8", "intensity": 0.12}),
     {"type": "source.create", "source_id": "mf_ship_src", "name": "KR-417 (moon flight)",
      "kind": {"type": "scene", "scene_id": "mf_ship"}},
@@ -225,6 +271,7 @@ ed += [
     point("mf_flight", "mf_ambient", (0, 0, 0), W),
     point("mf_flight", "mf_sun_a", (0, 50, 0), W, **aim_angles(*story.SUN_A)),
     point("mf_flight", "mf_sun_b", (0, 50, 0), W, **aim_angles(*story.SUN_B)),
+    point("mf_flight", "mf_sun_b_high", (0, 50, 0), W, **aim_angles(*story.SUN_B)),
 ]
 for gid, (_, path) in GROUNDS.items():
     ed.append({"type": "item.add", "scene_id": "mf_flight", "item_id": gid, "source_id": gid,
@@ -234,6 +281,7 @@ ed.append({"type": "item.add", "scene_id": "mf_flight", "item_id": "mf_ship", "s
 ed += [
     {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_ground_b", "visible": False},
     {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_sun_b", "visible": False},
+    {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_sun_b_high", "visible": False},
     {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_sky_b", "visible": False},
 ] + [
     # Each sky's warp follows its channel.

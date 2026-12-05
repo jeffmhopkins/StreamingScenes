@@ -21,7 +21,9 @@ SUN_A = (-0.85, -0.3, 0.43)
 SUN_B = (-0.45, -0.62, 0.64)
 
 # ---- where the camera sits, in the ship's own space (metres: +x the nose, +y up) ----
-EYE = (2.80, 0.57, 0.0)      # the seated pilot (kr417-interior README)
+# The pilot's eye: 14 cm above the README's seated eye (y 0.57), sitting up a little to see
+# over the dash screens. ship/make_pillar_fill.py uses the same eye.
+EYE = (2.80, 0.71, 0.0)
 STAND = 1.0                  # a standing eye: the deck (-0.65) plus 1.65 m
 
 
@@ -61,10 +63,14 @@ POSES = {
     "climb": ((0.0, 1800.0, -5200.0), 0.0, 22.0),
     "high": ((0.0, 7000.0, -16000.0), 0.0, 8.0),
     # Out of warp 400 km out from the rust moon (radius 80 km; its centre is 80 km below
-    # the pad), short of the pad (the ship's nose points -z), so the moon is a globe below
-    # ahead and the arrival flies on and down to it.
+    # the pad), short of the pad (the ship's nose points -z), so the moon is a globe ahead,
+    # and closing on it for a while, nose down toward its centre. Its ground only shows
+    # from a few km up, where it reaches past the horizon; the show cuts there rather than
+    # flying a globe into a ground that only covers 40 km of it.
     "far": ((0.0, 40000.0, 400000.0), 0.0, -14.0),
+    "closing": ((0.0, 28000.0, 290000.0), 0.0, -17.5),
     "arrive": ((0.0, 3800.0, 11000.0), 0.0, -9.0),
+    "descent": ((0.0, 1500.0, 5000.0), 0.0, -8.0),
     "approach": ((0.0, 380.0, 1300.0), 0.0, -6.0),
     "final": ((0.0, 22.0, 70.0), 0.0, 0.0),
     "settled": ((0.0, -0.6, 0.0), 0.0, 0.0),
@@ -87,12 +93,19 @@ WORLDS = {
              "mf_sky": True, "mf_sky_b": False},
     "space": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False,
               "mf_sky": True, "mf_sky_b": False},
+    # Over the rust moon its ground reaches past the horizon, so its globe is hidden: during a
+    # Move, JStream draws the globe over the ground's deeper craters, as holes to the sky.
     "rust": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": True,
-             "mf_sky": False, "mf_sky_b": True, "mf_globe_b": True},
-    # The rust moon from far out: only its globe. Its ground comes in on the way down.
+             "mf_sky": False, "mf_sky_b": True, "mf_globe_b": False},
+    # Kilometres up over the rust moon: its sun without shadows (build_scene.py).
+    "rust_high": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": False,
+                  "mf_sun_b_high": True, "mf_sky": False, "mf_sky_b": True, "mf_globe_b": False},
+    # The rust moon from far out: only its globe. The show cuts to its ground a few km up.
     "rust_far": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": False, "mf_sun_b": True,
                  "mf_sky": False, "mf_sky_b": True, "mf_globe_b": True},
 }
+for _world in WORLDS.values():
+    _world.setdefault("mf_sun_b_high", False)
 
 # (keyframe ID, name, pose, world, camera, folder, hotkey)
 VIEWS = [
@@ -114,7 +127,9 @@ BEATS = [
     ("mf_b_high", "5 Leaving the moon", "high", "grey", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit5"),
     ("mf_b_warp", "6 Warp", "high", "space", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit6"),
     ("mf_b_dropout", "6b Out of warp", "far", "rust_far", "pilot", "mf_story", None),
-    ("mf_b_arrive", "7 Arriving at the rust moon", "arrive", "rust", "chase", "mf_story", "Ctrl+Alt+Shift+Digit7"),
+    ("mf_b_closing", "6c Closing on the rust moon", "closing", "rust_far", "pilot", "mf_story", None),
+    ("mf_b_arrive", "7 Arriving at the rust moon", "arrive", "rust_high", "chase", "mf_story", "Ctrl+Alt+Shift+Digit7"),
+    ("mf_b_descent", "7b Coming down", "descent", "rust_high", "chase", "mf_story", None),
     ("mf_b_approach", "8 Final approach", "approach", "rust", "pilot_down", "mf_story", "Ctrl+Alt+Shift+Digit8"),
     ("mf_b_final", "9 Over the pad", "final", "rust", "under", "mf_story", "Ctrl+Alt+Shift+Digit9"),
     ("mf_b_settled", "10 Down on the rust moon", "settled", "rust", "low_side", "mf_story", "Ctrl+Alt+Shift+Digit0"),
@@ -122,8 +137,8 @@ BEATS = [
 KEYFRAMES = VIEWS + BEATS
 FOLDERS = {"mf_views": "Views", "mf_story": "Story", "mf_cuts": "Show cuts"}
 # Beats that fly the ship a long way glide over a flight leg, the rest over a glide.
-FLIGHT = {"mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_arrive", "mf_b_approach", "mf_b_final",
-          "mf_b_settled"}
+FLIGHT = {"mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_closing", "mf_b_arrive", "mf_b_descent",
+          "mf_b_approach", "mf_b_final", "mf_b_settled"}
 
 
 # Seats inside the hull. A glide between one of these and a view outside would fly the
@@ -133,8 +148,9 @@ INSIDE = {"pilot", "pilot_down", "cockpit_back", "crew_fwd", "crew_aft", "cargo"
 CUT_LEAD_MS = 100
 
 
-# Beats the show cuts to: dropping out of warp shows the rust moon there at once.
-CUT_BEATS = {"mf_b_dropout"}
+# Beats the show cuts to: dropping out of warp shows the rust moon there at once, and the
+# arrival cuts from the globe far off to a few km over its ground.
+CUT_BEATS = {"mf_b_dropout", "mf_b_arrive"}
 
 
 def preset(kid):
@@ -147,7 +163,7 @@ def preset(kid):
 # horizon near the surface; from the drop out of warp, with the ship's nose down toward the
 # far-off globe, more tilt and a turn put it beside the globe in the windscreen. A Move
 # between the two swings it up and across as the ship comes down. (tilt, turn) degrees.
-SKY_B_TILT = {"far": (11.0, -22.0)}
+SKY_B_TILT = {"far": (11.0, -22.0), "closing": (11.0, -22.0)}
 SKY_B_TILT_DEFAULT = (7.0, 0.0)
 
 
@@ -264,19 +280,23 @@ CHAPTERS = [
         (500, _value("mf_warp", 1.0, 2500)),
     ],
      "Warp. The stars stream past; nothing else is out here."),
-    ("arrive", "Arriving at the rust moon", 16 * SEC, [
+    ("arrive", "Arriving at the rust moon", 21 * SEC, [
         (0, _value("mf_warp", 0.0, 1500)),
         (0, "mf_b_dropout"),
-        (3500, "mf_b_arrive"),
+        (1500, "mf_b_closing"),
+        (11 * SEC, "mf_b_arrive"),
+        (11 * SEC + CUT_LEAD_MS, "mf_b_descent"),
     ],
-     "Dropping out of warp with a rust-red moon below and a ringed giant ahead, then "
-     "flying on and down toward it."),
-    ("approach", "Approach and landing", 24 * SEC, [
+     "Dropping out of warp with the rust-red moon ahead and a ringed giant beside it, "
+     "closing on it, then a few km over its ground and coming down."),
+    # Each beat starts once the Move before it has ended: a Move that starts while another
+    # runs loses the ship (README, Limits).
+    ("approach", "Approach and landing", 28 * SEC, [
         (0, "mf_b_approach"),
-        (9 * SEC, "mf_b_final"),
-        (17 * SEC, "mf_b_settled"),
-        (17 * SEC, _value("mf_thrust", 0.45, 3000)),
-        (22 * SEC, _value("mf_thrust", 0.0, 2000)),
+        (9500, "mf_b_final"),
+        (19 * SEC, "mf_b_settled"),
+        (19 * SEC, _value("mf_thrust", 0.45, 3000)),
+        (25 * SEC, _value("mf_thrust", 0.0, 2000)),
     ],
      "Down through the approach, over the pad, and settled on the rust moon."),
 ]
@@ -299,7 +319,7 @@ def _build():
                 continue
             kid, _, pose, world, view, _, _ = by_id[what]
             how = preset(what)
-            if prev and (by_id[prev][4] in INSIDE) != (view in INSIDE):
+            if prev and what not in CUT_BEATS and (by_id[prev][4] in INSIDE) != (view in INSIDE):
                 _, _, was_pose, was_world, _, _, _ = by_id[prev]
                 if (was_pose, was_world) == (pose, world):
                     how = "mf_cut"

@@ -10,7 +10,7 @@ in its sky, and land. Every view and every story beat is a keyframe on a hotkey,
 ![Stills of every view and story beat](stills/contact_sheet.jpg)
 
 `stills/` has each still at 1280×720, and `stills/liftoff_to_arrival.mp4` is the show from
-lift-off to the arrival, rendered frame by frame at 6 fps and blended up to 24 fps. The
+lift-off to touchdown on the rust moon, rendered frame by frame at 6 fps and blended up to 24 fps. The
 stills show the gear down even where the story has it up, because the gear only moves when
 the show plays.
 
@@ -44,10 +44,11 @@ Every ID starts with `mf_`.
 | ID | What it is |
 |---|---|
 | `mf_flight` | The 3D scene: the sky, two suns, two grounds and the ship. |
-| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model, three cabin lights (cockpit, crew cabin, cargo bay) and the two engine plumes (`mf_plume_l`, `mf_plume_r`), which glow additively and follow the `mf_thrust` channel. The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
+| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model, three cabin lights (cockpit, crew cabin, cargo bay) the two engine plumes (`mf_plume_l`, `mf_plume_r`), which glow additively and follow the `mf_thrust` channel, and `mf_pillar_fill`, which closes a gap the model leaves down each windscreen pillar (see [`ship/make_pillar_fill.py`](ship/make_pillar_fill.py)). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
 | `mf_ground_a`, `mf_ground_b` | The grey moon and the rust moon, from [`ground/`](ground/). |
-| `mf_globe_b` | The whole rust moon as a globe, 160 km across, from [`ground/make_globe.py`](ground/make_globe.py). Its centre is where the rust ground's curve puts it, so from far out the globe is the moon, and close in the detailed ground lies over it. It sinks 60 m under the ground so the two never fight. |
+| `mf_globe_b` | The whole rust moon as a globe, 160 km across, from [`ground/make_globe.py`](ground/make_globe.py). Its centre is where the rust ground's curve puts it, so the globe from far out and the ground close in are the same moon. The ground only reaches 40 km from the pad, so the show never flies from one to the other: it shows the globe from far out and cuts to the ground from a few km up, where the ground reaches past the horizon, and hides the globe there. |
 | `mf_sun_a`, `mf_sun_b` | Each moon's sun: a directional light that casts the ship's shadow. The grey moon's sun is low, so crater rims throw long shadows. |
+| `mf_sun_b_high` | The rust moon's sun with no shadows, for the beats kilometres up. From that high the ship's shadow map would lay a black blot on the ground. |
 | `mf_sky` | The grey moon's environment backdrop: stars, galaxy, a little nebula, and the warp, which is driven by the `mf_warp` channel. It has nothing to arrive at. |
 | `mf_sky_b` | The rust moon's backdrop: the same sky, with the ringed giant to arrive at (`mf_arrivals`). It takes over as the ship drops out of warp, so the giant is placed ahead, and its `sky_picture_reveal` is `at_once`, so the giant is there in full as the warp ends instead of fading in with the stars. It is tilted 7 degrees near the moon, which puts the giant just above the horizon, and 11 degrees and turned 22 degrees left at the drop out of warp, which puts the giant beside the moon rather than behind it. |
 | `mf_story` | The Moon flight show. |
@@ -83,7 +84,9 @@ glide over 2.2 s.
 | Ctrl+Alt+Shift+5 | Leaving the moon (pilot) |
 | Ctrl+Alt+Shift+6 | Warp (no ground; press Ctrl+Alt+Shift+W for the streaks) |
 | (none) | Out of warp: the pilot's seat, 400 km out with the whole rust moon ahead and the ringed giant beside it. The show cuts here as the warp drops. |
-| Ctrl+Alt+Shift+7 | Arriving at the rust moon (chase, flying forward and down) |
+| (none) | Closing on the rust moon: the pilot's seat, 290 km out, the moon a little larger |
+| Ctrl+Alt+Shift+7 | Arriving at the rust moon: chase, 4 km up over its ground with the horizon curving away. The show cuts here from the globe. |
+| (none) | Coming down: chase, 1.5 km up |
 | Ctrl+Alt+Shift+8 | Final approach (pilot, looking down) |
 | Ctrl+Alt+Shift+9 | Over the pad (from below) |
 | Ctrl+Alt+Shift+0 | Down on the rust moon |
@@ -109,7 +112,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 
 ### The show
 
-**Moon flight** runs for 2:06 and has seven pausing bookmarks:
+**Moon flight** runs for 2:15 and has seven pausing bookmarks:
 
 | Bookmark | What happens |
 |---|---|
@@ -118,7 +121,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 | Lift off | Gear up, lift off and climb away |
 | Climb out | Over the craters and away until the moon is a curve below |
 | Warp | The sky streams past |
-| Arriving at the rust moon | Drop out of warp 400 km out with the rust moon ahead and the ringed giant beside it, then fly in and down as the moon grows to fill the view |
+| Arriving at the rust moon | Drop out of warp 400 km out with the rust moon ahead and the ringed giant beside it, and close on it. Then cut to 4 km over its ground and come down |
 | Approach and landing | Approach, over the pad, and down |
 
 Where the show goes between a seat inside the hull and a view outside it, it cuts instead
@@ -190,6 +193,9 @@ in with the stars. An older build draws each model of
 a Move in its own layer with no depth test against the others, and the moon can show in
 front of the ship until the Move ends.
 
+A Move that starts while another is still running loses the ship until it ends
+([JStream issue 2164](https://github.com/jeffmhopkins/JStream/issues/2164)), so each story beat starts after the Move before it has finished.
+
 These are things JStream can't do yet. The scene works around them, and each one is a
 general engine feature rather than something specific to this scene.
 
@@ -227,4 +233,5 @@ model's texture slots (`screen_center` and the rest; see the
 | `ground/grey_moon.glb`, `ground/rust_moon.glb` | The two grounds the scene uses |
 | `ground/make_globe.py`, `ground/rust_moon_globe.glb` | The globe generator (a whole moon from a ground preset) and the rust moon's globe |
 | `plume/make_plume.py`, `plume/plume.glb` | The engine plume generator and its model |
+| `ship/make_pillar_fill.py`, `ship/pillar_fill.glb` | The windscreen pillar fill: dark strips that close the gap the model leaves down each pillar, seen from the pilot's seat |
 | `stills/` | Stills and the preview video, rendered with JStream on software Vulkan (lavapipe) |
