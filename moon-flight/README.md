@@ -44,7 +44,7 @@ Every ID starts with `mf_`.
 | ID | What it is |
 |---|---|
 | `mf_flight` | The 3D scene: the sky, two suns, two grounds and the ship. |
-| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model twice, one shown at a time: `mf_ship_model` raises the gear (`Gear_Retract`) and `mf_ship_land` lowers it (`Gear_Extend`), each played from its start when its source restarts (the gear timelines, below). It also holds three cabin lights (cockpit, crew cabin, cargo bay), a belly glow under the hull that follows the throttle, the KR-417's own exhaust from [`kr417-ship`](../kr417-ship/README.md#throttle-behaviour): four plume-length tiers (`mf_plume_t025` to `mf_plume_t100`), the wing ion banks (`mf_plume_ion`) and six RCS jet groups (`mf_rcs_*`), all additive, and `mf_pillar_fill`, which closes a gap the model leaves down each windscreen pillar (see [`ship/make_pillar_fill.py`](ship/make_pillar_fill.py)). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
+| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model twice, one shown at a time: `mf_ship_model` raises the gear (`Gear_Retract`) and `mf_ship_land` lowers it (`Gear_Extend`), each played from its start when its source restarts (the gear timelines, below). It also holds three cabin lights (cockpit, crew cabin, cargo bay), a belly glow under the hull that follows the throttle, the KR-417's own exhaust from [`kr417-ship`](../kr417-ship/README.md#throttle-behaviour): four plume-length tiers (`mf_plume_t025` to `mf_plume_t100`), the wing ion banks as one wide plume per wing (`mf_plume_ion`, from [`ship/make_wide_ion.py`](ship/make_wide_ion.py), which stretches one of kr417-ship's six nozzle plumes across all six) and six RCS jet groups (`mf_rcs_*`), all additive, and `mf_pillar_fill`, which closes a gap the model leaves down each windscreen pillar (see [`ship/make_pillar_fill.py`](ship/make_pillar_fill.py)). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
 | `mf_ground_a`, `mf_ground_b` | The grey moon and the rust moon, from [`ground/`](ground/). |
 | `mf_globe_b` | The whole rust moon as a globe, 160 km across, from [`ground/make_globe.py`](ground/make_globe.py). Its centre is where the rust ground's curve puts it, so the globe from far out and the ground close in are the same moon. The ground only reaches 40 km from the pad, so the show never flies from one to the other: it shows the globe from far out and cuts to the ground from a few km up, where the ground reaches past the horizon, and hides the globe there. |
 | `mf_sun_a`, `mf_sun_b` | Each moon's sun: a directional light that casts the ship's shadow. The grey moon's sun is low, so crater rims throw long shadows. |
@@ -78,7 +78,7 @@ glide over 2.2 s.
 | Hotkey | Beat |
 |---|---|
 | Ctrl+Alt+Shift+1 | Landed on the grey moon |
-| Ctrl+Alt+Shift+2 | Lift off (18 m up, from the pilot's seat) |
+| Ctrl+Alt+Shift+2 | Lift off (15 m straight up, from the ground) |
 | Ctrl+Alt+Shift+3 | Climbing away (chase) |
 | Ctrl+Alt+Shift+4 | Climb out (wide chase, 1.8 km up) |
 | Ctrl+Alt+Shift+5 | Leaving the moon (pilot) |
@@ -113,23 +113,31 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 
 ### The show
 
-**Moon flight** runs for 2:20 and has seven pausing bookmarks:
+**Moon flight** runs for 2:33 and has seven pausing bookmarks:
 
 | Bookmark | What happens |
 |---|---|
 | Landed on the grey moon | Two outside views of the ship on its gear |
 | Aboard | Cargo bay, crew cabin, cockpit, then the pilot's seat |
-| Lift off | Gear up, lift off and climb away |
+| Lift off | Engines up in the pilot's seat, then from the ground: straight up to a hover as the gear folds away, and off slowly, building speed |
 | Climb out | Over the craters and away until the moon is a curve below |
 | Warp | The sky streams past |
 | Arriving at the rust moon | Drop out of warp 400 km out with the rust moon ahead and the ringed giant beside it, and close on it. Then cut to 4 km over its ground and come down |
-| Approach and landing | Approach. Then from under the ship, looking up as the gear comes down over the pad, and from the side as it touches down on its gear |
+| Approach and landing | Approach, then from behind, braking to a stop over the pad, nose up. From under the ship, looking up as the gear comes down, and from the ground at the side, lowered slowly onto its gear |
 
 Where the show goes between a seat inside the hull and a view outside it, it cuts instead
 of gliding, so the camera never flies through the hull: it cuts to the new view with the
 ship still where it was, then the beat's Move flies the ship on from there. Those extra
 keyframes are in the scene's **Show cuts** folder. The view and beat hotkeys always glide,
 so pressing an outside view from a seat inside glides the camera out through the hull.
+
+Near the ground the show moves the ship the way a hovering ship would: each of those beats
+has its own Move and easing (`MOVES` in `story.py`). It lifts straight up and eases into a
+hover, moves off slowly and builds speed, brakes to a stop over the pad, and lowers itself
+the last metres slowly. The lift-off and the touchdown are seen from a camera that stands
+still on the ground (`WORLD_CAMERAS` in `story.py`), so the ship moves through the frame
+and the ground stays put. Every outside view is on the same side of the ship, so its
+screen direction holds across the cuts.
 
 At its end the show goes back to the first bookmark.
 

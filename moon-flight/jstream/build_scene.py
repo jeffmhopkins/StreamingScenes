@@ -64,7 +64,9 @@ PLUME_TIERS = [("mf_plume_t025", "plume_t025_nodiamond.glb", "mf_thr_tier1", "25
                ("mf_plume_t050", "plume_t050_nodiamond.glb", "mf_thr_tier2", "50%"),
                ("mf_plume_t075", "plume_t075_nodiamond.glb", "mf_thr_tier3", "75%"),
                ("mf_plume_t100", "plume_t100_nodiamond.glb", "mf_thr_tier4", "100%")]
-ION = ("mf_plume_ion", "plume_ion_nodiamond.glb", "mf_thr_ion")
+# The wing ion banks as one wide plume per wing (ship/make_wide_ion.py), not six.
+ION = ("mf_plume_ion", os.path.normpath(os.path.join(HERE, "..", "ship", "plume_ion_wide.glb")),
+       "mf_thr_ion")
 RCS = ["pitch_pos", "pitch_neg", "yaw_pos", "yaw_neg", "roll_pos", "roll_neg"]
 # Dark strips that close the gap the model leaves down each windscreen pillar.
 PILLAR_FILL = os.path.normpath(os.path.join(HERE, "..", "ship", "pillar_fill.glb"))
@@ -284,7 +286,7 @@ for iid, filename, tier, label in PLUME_TIERS:
         glow("plume_eng", "mf_thrust", "kr_engine_plume"),
         glow("plume_rcs", "mf_thrust", "kr_thruster_plume"),
         drive("tier_fade", tier, "opacity", -1.0, 0.0, smoothing=60)])
-ed += exhaust(ION[0], "KR-417 ion bank plumes", ION[1], [
+ed += exhaust(ION[0], "KR-417 ion bank plumes, one per wing", ION[1], [
     glow("ion_plume", ION[2], "kr_engine_plume"),
     drive("ion_fade", ION[2], "opacity", -1.0, 0.0, smoothing=60)])
 for g in RCS:
@@ -390,6 +392,10 @@ must(op({"type": "transition.create", "preset_id": "mf_glide", "name": "Moon fli
 must(op({"type": "transition.create", "preset_id": "mf_flight_move", "name": "Moon flight: a flight leg",
          "kind": "move", "duration_ms": story.FLIGHT_MS,
          "easing": {"cubic_bezier": {"x1": 0.45, "y1": 0.0, "x2": 0.55, "y2": 1.0}}}), "flight move")
+for _kid, (pid, ms, (x1, y1, x2, y2)) in story.MOVES.items():
+    must(op({"type": "transition.create", "preset_id": pid, "name": f"Moon flight: {pid[3:]}",
+             "kind": "move", "duration_ms": ms,
+             "easing": {"cubic_bezier": {"x1": x1, "y1": y1, "x2": x2, "y2": y2}}}), pid)
 must(op({"type": "transition.create", "preset_id": "mf_cut", "name": "Moon flight cut",
          "kind": "cut", "duration_ms": 0, "easing": "linear"}), "cut")
 must(batch(story.keyframes(), "keyframes"), "keyframes")
