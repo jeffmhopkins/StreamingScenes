@@ -158,21 +158,19 @@ sky = {"type": "environment", "backdrop": True, "intensity": 0.35, "color": "#ff
        "stars": 0.65, "star_brightness": 1.6, "galaxy": 0.55, "nebula": 0.18,
        "nebula_color": "#3a1460", "nebula_color_2": "#0d3a5c", "sky_seed": 417,
        "warp": 0.0, "warp_ramp_s": 2.5, "warp_aim": "ahead", "warp_look_deg": 20.0,
-       "sky_pictures": {"type": "scene", "scene_id": "mf_arrivals"}, "sky_picture_deg": 100.0,
-       "sky_picture_light": 0.8}
+       "sky_picture_deg": 100.0, "sky_picture_light": 0.8}
+# The rust moon's sky: the same sky, with the ringed giant to arrive at. It only shows from
+# the drop out of warp at the rust moon, so the giant is picked as that warp drops and is
+# pinned ahead, coming in as the stars settle. The grey moon's sky has nothing to arrive at.
+sky_b = dict(sky, sky_pictures={"type": "scene", "scene_id": "mf_arrivals"})
 ed = [
-    # The arrival: the ringed giant over the rust moon, after the warp. The sky shows its
-    # arrivals' pictures in turn, from the first, a new one at each drop-out, so the first
-    # is an empty sky (a clear pixel) for the grey moon, and the giant comes after the warp.
     {"type": "scene.create", "scene_id": "mf_arrivals", "name": "Moon flight arrivals", "role": "group"},
-    src("mf_arr_none", "No arrival (clear)", "color", {"color": "#00000000", "width": 2, "height": 2}),
-    {"type": "item.add", "scene_id": "mf_arrivals", "item_id": "mf_arr_none", "source_id": "mf_arr_none",
-     "geometry": {"center": {"x": 960, "y": 540}, "size": {"width": 2, "height": 2}}},
     src("mf_arr_giant", "Ringed giant", "image", {"file": asset(ARRIVAL)}),
     {"type": "item.add", "scene_id": "mf_arrivals", "item_id": "mf_arr_giant", "source_id": "mf_arr_giant",
      "geometry": {"center": {"x": 960, "y": 540}, "size": {"width": 480, "height": 480}}},
     {"type": "scene.create", "scene_id": "mf_flight", "name": "Moon flight"},
     src("mf_sky", "Moon flight sky", "light", sky),
+    src("mf_sky_b", "Moon flight sky (rust moon)", "light", sky_b),
     src("mf_sun_a", "Grey moon sun", "light", {"type": "directional", "color": "#fff3e2", "intensity": 3.4,
                                                 "shadows": True, "shadow_softness": 0.15}),
     src("mf_sun_b", "Rust moon sun", "light", {"type": "directional", "color": "#ffd2a6", "intensity": 4.0,
@@ -186,6 +184,9 @@ for gid, (name, path) in GROUNDS.items():
                                         "casts_shadows": False, "receives_shadows": True}))
 ed += [
     point("mf_flight", "mf_sky", (0, 0, 0), W),
+    # Tilted a little, so the giant comes in just above the rust moon's horizon in the
+    # pilot's windscreen, and stays in the chase view as the ship starts down.
+    point("mf_flight", "mf_sky_b", (0, 0, 0), W, tilt_deg=7.0),
     point("mf_flight", "mf_ambient", (0, 0, 0), W),
     point("mf_flight", "mf_sun_a", (0, 50, 0), W, **aim_angles(*story.SUN_A)),
     point("mf_flight", "mf_sun_b", (0, 50, 0), W, **aim_angles(*story.SUN_B)),
@@ -198,9 +199,13 @@ ed.append({"type": "item.add", "scene_id": "mf_flight", "item_id": "mf_ship", "s
 ed += [
     {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_ground_b", "visible": False},
     {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_sun_b", "visible": False},
-    # The sky's warp follows its channel.
-    {"type": "item.set_motion", "scene_id": "mf_flight", "item_id": "mf_sky", "motion": [
-        drive("warp", "mf_warp", "source", 0.0, 1.0, smoothing=30, source_param="warp")]},
+    {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": "mf_sky_b", "visible": False},
+] + [
+    # Each sky's warp follows its channel.
+    {"type": "item.set_motion", "scene_id": "mf_flight", "item_id": sid, "motion": [
+        drive("warp", "mf_warp", "source", 0.0, 1.0, smoothing=30, source_param="warp")]}
+    for sid in ("mf_sky", "mf_sky_b")
+] + [
     # Step flight: the channels move the ship's group from its keyframe's pose. Forward is
     # along the scene's -z (the ship's nose at heading 0), 1 km either way (a motion
     # modifier reaches at most 100,000 px); climb and side 1 km; turn 180 degrees.

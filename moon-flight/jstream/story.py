@@ -58,6 +58,9 @@ POSES = {
     "liftoff": ((0.0, 140.0, -220.0), 0.0, 10.0),
     "climb": ((0.0, 1800.0, -5200.0), 0.0, 22.0),
     "high": ((0.0, 7000.0, -16000.0), 0.0, 8.0),
+    # Out of warp well short of the rust moon's pad (the ship's nose points -z), so the
+    # arrival flies on and down to it.
+    "inbound": ((0.0, 6500.0, 32000.0), 0.0, -4.0),
     "arrive": ((0.0, 3800.0, 11000.0), 0.0, -9.0),
     "approach": ((0.0, 380.0, 1300.0), 0.0, -6.0),
     "final": ((0.0, 22.0, 70.0), 0.0, 0.0),
@@ -77,9 +80,12 @@ def rig_geometry(pose):
 
 # The world as a beat sees it: which ground and which sun are out.
 WORLDS = {
-    "grey": {"mf_ground_a": True, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False},
-    "space": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False},
-    "rust": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": True},
+    "grey": {"mf_ground_a": True, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False,
+             "mf_sky": True, "mf_sky_b": False},
+    "space": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False,
+              "mf_sky": True, "mf_sky_b": False},
+    "rust": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": True,
+             "mf_sky": False, "mf_sky_b": True},
 }
 
 # (keyframe ID, name, pose, world, camera, folder, hotkey)
@@ -101,6 +107,7 @@ BEATS = [
     ("mf_b_climb", "4 Climb out", "climb", "grey", "chase_wide", "mf_story", "Ctrl+Alt+Shift+Digit4"),
     ("mf_b_high", "5 Leaving the moon", "high", "grey", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit5"),
     ("mf_b_warp", "6 Warp", "high", "space", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit6"),
+    ("mf_b_dropout", "6b Out of warp", "inbound", "rust", "pilot", "mf_story", None),
     ("mf_b_arrive", "7 Arriving at the rust moon", "arrive", "rust", "chase", "mf_story", "Ctrl+Alt+Shift+Digit7"),
     ("mf_b_approach", "8 Final approach", "approach", "rust", "pilot_down", "mf_story", "Ctrl+Alt+Shift+Digit8"),
     ("mf_b_final", "9 Over the pad", "final", "rust", "under", "mf_story", "Ctrl+Alt+Shift+Digit9"),
@@ -120,8 +127,12 @@ INSIDE = {"pilot", "pilot_down", "cockpit_back", "crew_fwd", "crew_aft", "cargo"
 CUT_LEAD_MS = 100
 
 
+# Beats the show cuts to: dropping out of warp shows the rust moon there at once.
+CUT_BEATS = {"mf_b_dropout"}
+
+
 def preset(kid):
-    if kid in CUT_IDS:
+    if kid in CUT_IDS or kid in CUT_BEATS:
         return "mf_cut"
     return "mf_flight_move" if kid in FLIGHT else "mf_glide"
 
@@ -170,7 +181,7 @@ FLY_CHANNELS = ["mf_fly_fwd", "mf_fly_up", "mf_fly_turn", "mf_fly_side"]
 
 def hotkeys():
     out = [{"type": "hotkey.set", "chord": key, "action": _go(kid)}
-           for kid, _, _, _, _, _, key in KEYFRAMES]
+           for kid, _, _, _, _, _, key in KEYFRAMES if key]
     out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+Key" + key,
              "action": {"type": "channel.nudge", "channel_id": cid, "by": by, "fade_ms": ms}}
             for key, cid, by, ms in FLY_KEYS]
@@ -225,9 +236,11 @@ CHAPTERS = [
      "Warp. The stars stream past; nothing else is out here."),
     ("arrive", "Arriving at the rust moon", 16 * SEC, [
         (0, _value("mf_warp", 0.0, 1500)),
-        (1500, "mf_b_arrive"),
+        (0, "mf_b_dropout"),
+        (3500, "mf_b_arrive"),
     ],
-     "Dropping out over a rust-red moon, with a ringed giant in its sky."),
+     "Dropping out of warp with a rust-red moon below and a ringed giant ahead, then "
+     "flying on and down toward it."),
     ("approach", "Approach and landing", 24 * SEC, [
         (0, "mf_b_approach"),
         (9 * SEC, "mf_b_final"),

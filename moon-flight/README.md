@@ -47,7 +47,8 @@ Every ID starts with `mf_`.
 | `mf_ship` | A 3D group that shares the scene's space. It holds the ship model and three cabin lights (cockpit, crew cabin, cargo bay). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
 | `mf_ground_a`, `mf_ground_b` | The grey moon and the rust moon, from [`ground/`](ground/). |
 | `mf_sun_a`, `mf_sun_b` | Each moon's sun: a directional light that casts the ship's shadow. The grey moon's sun is low, so crater rims throw long shadows. |
-| `mf_sky` | The environment backdrop: stars, galaxy, a little nebula, and the warp, which is driven by the `mf_warp` channel. Its arrivals (`mf_arrivals`) start with an empty sky, so the ringed giant only shows up after the warp. |
+| `mf_sky` | The grey moon's environment backdrop: stars, galaxy, a little nebula, and the warp, which is driven by the `mf_warp` channel. It has nothing to arrive at. |
+| `mf_sky_b` | The rust moon's backdrop: the same sky, with the ringed giant to arrive at (`mf_arrivals`). It takes over as the ship drops out of warp, so the giant is placed ahead and comes in as the stars settle. It is tilted 7 degrees, which puts the giant just above the rust moon's horizon. |
 | `mf_story` | The Moon flight show. |
 
 ### Views
@@ -80,7 +81,8 @@ glide over 2.2 s.
 | Ctrl+Alt+Shift+4 | Climb out (wide chase, 1.8 km up) |
 | Ctrl+Alt+Shift+5 | Leaving the moon (pilot) |
 | Ctrl+Alt+Shift+6 | Warp (no ground; press Ctrl+Alt+Shift+W for the streaks) |
-| Ctrl+Alt+Shift+7 | Arriving at the rust moon |
+| (none) | Out of warp: the pilot's seat, high over the rust moon and short of its pad. The show cuts here as the warp drops. |
+| Ctrl+Alt+Shift+7 | Arriving at the rust moon (chase, flying forward and down) |
 | Ctrl+Alt+Shift+8 | Final approach (pilot, looking down) |
 | Ctrl+Alt+Shift+9 | Over the pad (from below) |
 | Ctrl+Alt+Shift+0 | Down on the rust moon |
@@ -114,7 +116,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 | Lift off | Gear up, lift off and climb away |
 | Climb out | Over the craters and away until the moon is a curve below |
 | Warp | The sky streams past |
-| Arriving at the rust moon | Drop out over the rust moon, with the ringed giant in the sky |
+| Arriving at the rust moon | Drop out of warp with the rust moon below and the ringed giant ahead, then fly on and down toward the pad |
 | Approach and landing | Approach, over the pad, and down |
 
 Where the show goes between a seat inside the hull and a view outside it, it cuts instead
