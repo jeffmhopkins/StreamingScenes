@@ -9,15 +9,18 @@ with the ship (the scene's anchor), so a view keeps its seat as the ship flies.
 - SHOW: the Moon flight show: one bookmark a chapter, keyframe markers for the glides, cues
   for the gear and the warp.
 """
+import math
+
 from space import S, W, gp
 
 GLIDE_MS = 2200     # between views, and between beats that don't fly far
 FLIGHT_MS = 9000    # a leg of the flight: a beat that moves the ship a long way
 
-# The suns: the direction their light travels, world axes (+y up). The grey moon's is low
-# from the ship's right and a little ahead, so the craters throw long shadows and the
+# The suns: the direction their light travels, world axes (+y up). The grey moon's is about
+# 35 degrees up from the ship's right and a little ahead, so the ship's shadow falls near it
+# as it lifts off, the craters still throw shadows, and the
 # outside views see its lit side; the rust moon's is higher, from ahead and to the right.
-SUN_A = (-0.85, -0.3, 0.43)
+SUN_A = (-0.72, -0.57, 0.39)
 SUN_B = (-0.45, -0.62, 0.64)
 
 # ---- where the camera sits, in the ship's own space (metres: +x the nose, +y up) ----
@@ -51,25 +54,50 @@ CAMERAS = {
 
 
 # Cameras that stand still on the ground rather than ride with the ship: (eye, look, fov)
-# in world metres. A keyframe places one relative to the ship's pose, so across a Move the
+# in metres, in the pad's frame (to_ship). A keyframe places one relative to the ship's pose, so across a Move the
 # ship's offset and the camera's ease together and the camera holds still in the world:
 # the ship moves through a fixed frame, as a camera on a tripod would see it.
 WORLD_CAMERAS = {
     # Low and wide on the grey moon's pad, side on: the lift off and the hover.
     "pad_wide": ((10.0, -1.2, 23.0), (0.0, 7.5, 0.0), 56),
+    # Behind and to the side of the ship as it moves off and curves up and away: it travels
+    # with the ship but stays level (TRACKING), so the nose is seen pitching up with the path.
+    "depart_side": ((-9.0, 3.0, 24.0), (3.0, 0.0, 0.0), 42),
     # Low on the rust moon's pad, side on: the last of the descent and the touchdown.
     "pad_side": ((7.0, -1.5, 20.0), (-0.5, 7.0, 0.0), 55),
 }
+
+
+# Ground cameras that travel with the ship's position but not its pitch: their points are
+# offsets from the ship in the pad's frame.
+TRACKING = {"depart_side"}
+ROLL_SIGN = -1.0
+
+
+def to_ship(point, pose, tracking=False):
+    """A point of the pad's frame (metres, the ship's own axes on the pad: nose +x, up +y,
+    its right side +z) in the ship's own space at `pose`, pitched nose up about its z."""
+    (x, y, z), heading, pitch = pose
+    assert heading == 0.0, "only level-heading poses place a ground camera"
+    # The world's -z is the ship's +x, and the world's +x its +z.
+    if tracking:
+        dx, dy, dz = point
+    else:
+        dx, dy, dz = point[0] + z, point[1] - y, point[2] - x
+    p = math.radians(-pitch)
+    return (dx * math.cos(p) + dy * math.sin(p), -dx * math.sin(p) + dy * math.cos(p), dz)
 
 
 def camera(name, pose="landed"):
     """The camera of view `name` for a keyframe with the ship at `pose`."""
     if name not in WORLD_CAMERAS:
         return CAMERAS[name]
-    (x, y, z), _, _ = POSES[pose]
     eye, look, fov = WORLD_CAMERAS[name]
-    return cam(tuple(e - o for e, o in zip(eye, (x, y, z))),
-               tuple(v - o for v, o in zip(look, (x, y, z))), fov)
+    track = name in TRACKING
+    c = cam(to_ship(eye, POSES[pose], track), to_ship(look, POSES[pose], track), fov)
+    # The camera's up is the ship's up: roll it back by the pitch, so it stays level.
+    c["roll_deg"] = ROLL_SIGN * POSES[pose][2]
+    return c
 
 
 # ---- where the ship is: world metres, heading (degrees, 0 = nose to -z), pitch (nose up) ----
@@ -77,7 +105,10 @@ POSES = {
     "landed": ((0.0, 0.0, 0.0), 0.0, 0.0),
     # Straight up off the pad to a hover, nose level, before moving off.
     "hover": ((0.0, 15.0, 0.0), 0.0, 0.0),
-    "liftoff": ((0.0, 140.0, -220.0), 0.0, 10.0),
+    # Moving off: low and gathering speed, then curving up, the nose following the path.
+    "depart_a": ((0.0, 22.0, -50.0), 0.0, 10.0),
+    "depart_b": ((0.0, 70.0, -170.0), 0.0, 22.0),
+    "liftoff": ((0.0, 160.0, -380.0), 0.0, 22.0),
     "climb": ((0.0, 1800.0, -5200.0), 0.0, 22.0),
     "high": ((0.0, 7000.0, -16000.0), 0.0, 8.0),
     # Out of warp 400 km out from the rust moon (radius 80 km; its centre is 80 km below
@@ -143,7 +174,9 @@ VIEWS = [
 BEATS = [
     ("mf_b_landed", "1 Landed on the grey moon", "landed", "grey", "front34", "mf_story", "Ctrl+Alt+Shift+Digit1"),
     ("mf_b_hover", "2 Lift off", "hover", "grey", "pad_wide", "mf_story", "Ctrl+Alt+Shift+Digit2"),
-    ("mf_b_liftoff", "3 Climbing away", "liftoff", "grey", "chase", "mf_story", "Ctrl+Alt+Shift+Digit3"),
+    ("mf_b_liftoff", "3 Moving off", "depart_a", "grey", "depart_side", "mf_story", "Ctrl+Alt+Shift+Digit3"),
+    ("mf_b_depart2", "3b Curving up", "depart_b", "grey", "depart_side", "mf_story", None),
+    ("mf_b_depart3", "3c Climbing away", "liftoff", "grey", "depart_side", "mf_story", None),
     ("mf_b_climb", "4 Climb out", "climb", "grey", "chase_wide", "mf_story", "Ctrl+Alt+Shift+Digit4"),
     ("mf_b_high", "5 Leaving the moon", "high", "grey", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit5"),
     ("mf_b_warp", "6 Warp", "high", "space", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit6"),
@@ -159,7 +192,7 @@ BEATS = [
 KEYFRAMES = VIEWS + BEATS
 FOLDERS = {"mf_views": "Views", "mf_story": "Story", "mf_cuts": "Show cuts"}
 # Beats that fly the ship a long way glide over a flight leg, the rest over a glide.
-FLIGHT = {"mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_closing", "mf_b_arrive", "mf_b_descent",
+FLIGHT = {"mf_b_liftoff", "mf_b_depart2", "mf_b_depart3", "mf_b_climb", "mf_b_high", "mf_b_closing", "mf_b_arrive", "mf_b_descent",
           "mf_b_approach", "mf_b_brake", "mf_b_final", "mf_b_settled"}
 
 
@@ -181,7 +214,10 @@ CUT_VIEW_BEATS = {"mf_b_hover", "mf_b_liftoff", "mf_b_brake", "mf_b_final", "mf_
 # lowers itself the last metres slowly. (preset ID, length ms, cubic Bezier x1, y1, x2, y2)
 MOVES = {
     "mf_b_hover": ("mf_lift", 6000, (0.42, 0.0, 0.3, 1.0)),
-    "mf_b_liftoff": ("mf_depart", 9000, (0.7, 0.0, 0.84, 0.45)),
+    # Moving off: from rest, gathering speed, then on along the curve without a pause.
+    "mf_b_liftoff": ("mf_depart", 5000, (0.45, 0.0, 1.0, 1.0)),
+    "mf_b_depart2": ("mf_arc", 4000, (0.0, 0.0, 1.0, 1.0)),
+    "mf_b_depart3": ("mf_arc_on", 5000, (0.0, 0.0, 1.0, 1.0)),
     "mf_b_brake": ("mf_brake", 10000, (0.1, 0.55, 0.25, 1.0)),
     "mf_b_final": ("mf_level", 2500, (0.33, 0.0, 0.3, 1.0)),
     "mf_b_settled": ("mf_settle", 9000, (0.3, 0.25, 0.25, 1.0)),
@@ -244,7 +280,7 @@ def _go(kid):
 # its clip plays from the start, and shows it.
 GEAR_ITEMS = {"up": "mf_ship_model", "down": "mf_ship_land"}
 # The beats between lift-off and the gear coming down over the pad.
-GEAR_UP = {"mf_b_hover", "mf_b_liftoff", "mf_b_climb", "mf_b_high", "mf_b_warp", "mf_b_dropout",
+GEAR_UP = {"mf_b_hover", "mf_b_liftoff", "mf_b_depart2", "mf_b_depart3", "mf_b_climb", "mf_b_high", "mf_b_warp", "mf_b_dropout",
            "mf_b_closing", "mf_b_arrive", "mf_b_descent", "mf_b_approach", "mf_b_brake"}
 
 
@@ -322,16 +358,21 @@ CHAPTERS = [
      "pilot's seat. Each stop is a keyframe of the scene, so a key or a note glides there."),
     # Spool up in the seat, then from the ground: straight up to a hover with the gear
     # coming up, a beat, and away from behind, slowly at first.
-    ("liftoff", "Lift off", 22 * SEC, [
+    ("liftoff", "Lift off", 25 * SEC, [
         (0, "mf_v_pilot"),
         (1 * SEC, _value("mf_thrust", 0.45, 2000)),
         (3 * SEC, "mf_b_hover"),
         (4 * SEC, _gear("up")),
-        (11 * SEC, "mf_b_liftoff"),
-        (11 * SEC, _value("mf_thrust", 1.0, 4000)),
+        # From beside and behind it, level: moving off, then curving up and away, the nose
+        # pitching up with the path.
+        (10 * SEC, "mf_b_liftoff"),
+        (10 * SEC, _value("mf_thrust", 1.0, 3000)),
+        (15200, "mf_b_depart2"),
+        (19300, "mf_b_depart3"),
     ],
      "Engines up in the seat, then from the ground: the ship lifts straight up to a hover, "
-     "its gear folding away, and moves off slowly, building speed."),
+     "its gear folding away, moves off slowly and curves up and away, its nose following "
+     "the path."),
     ("climb", "Climb out", 18 * SEC, [
         (0, "mf_b_climb"),
         (9 * SEC, "mf_b_high"),
