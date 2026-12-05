@@ -35,6 +35,10 @@ sys.path.insert(0, HERE)
 
 from mcp import batch, init, op  # noqa: E402
 import story  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "moon-flight", "ground"))
+import make_ground  # noqa: E402
+
+mg_presets = {name: make_ground.resolve(name, make_ground.presets()) for name in make_ground.presets()}
 from space import G_CX, G_CY, S, W, aim_angles, gp  # noqa: E402
 
 FULL = os.environ.get("MODEL", "lite") == "full"
@@ -45,6 +49,16 @@ GROUNDS = {
     "mf_ground_b": ("Rust moon ground", os.path.join(ROOT, "moon-flight", "ground", "rust_moon.glb")),
 }
 ARRIVAL = os.path.join(ROOT, "cockpit-3d", "daw", "arrivals", "ringed_giant.png")
+# Each moon's globe (../ground/make_globe.py), a metre across, and its preset: the rest of
+# the body around its ground, out to the horizon and from space. A globe's radius is its
+# preset's radius_m, the same curvature the ground falls away with, less a little so the
+# ground's own hills and craters stay on top where the two overlap.
+GLOBES = {"mf_globe_b": ("Rust moon (globe)", "rust_moon")}
+GLOBE_SINK_M = 60.0
+# The main engines' exhaust (../plume/make_plume.py): along -x from each nozzle.
+PLUME = os.path.normpath(os.path.join(HERE, "..", "plume", "plume.glb"))
+# The two main engine nozzles on the ship's stern, metres in the ship's space.
+NOZZLES = {"mf_plume_l": (-6.92, 0.47, -0.46), "mf_plume_r": (-6.92, 0.47, 0.46)}
 # Where the landing pad is below the ship's origin: the gear's pads (kr417-interior README).
 PAD_Y = -2.4363
 
@@ -120,6 +134,8 @@ must(batch([
     # The gear plays `Gear_Retract`: held at its start (gear down) at 0, played to its end
     # (stowed) at 1. See the README's limits.
     chan("mf_gear", "Ship.Gear up", 0.0),
+    # The main engines' plumes: 0 off, 1 full.
+    chan("mf_thrust", "Ship.Thrust", 0.0),
     # Step flight: each rests in the middle (0.5), a nudge moves it a step.
     chan("mf_fly_fwd", "Ship.Fly.Forward", 0.5),
     chan("mf_fly_up", "Ship.Fly.Climb", 0.5),
@@ -147,7 +163,15 @@ ed = [
      "geometry": model_geometry(SHIP, gp)},
     {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": "mf_ship_model", "motion": [
         drive("gear", "mf_gear", "source", 0.0, 1.0, source_param="animation_speed")]},
+    # The engines' plumes, added on top of what is behind them; Ship.Thrust fades them.
+    src("mf_plume", "Engine plume", "model", {"file": asset(PLUME), "lighting": "unlit",
+                                               "casts_shadows": False, "receives_shadows": False}),
 ]
+for pid, nozzle in NOZZLES.items():
+    ed += [{"type": "item.add", "scene_id": "mf_ship", "item_id": pid, "source_id": "mf_plume",
+            "geometry": model_geometry(PLUME, gp, nozzle), "blend": "additive"},
+           {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": pid, "motion": [
+               drive("thrust", "mf_thrust", "opacity", -1.0, 0.0, smoothing=60)]}]
 for lid, name, settings, at in lights:
     ed += [src(lid, name, "light", settings), point("mf_ship", lid, at, gp)]
 must(batch(ed, "ship"), "ship")
@@ -161,8 +185,10 @@ sky = {"type": "environment", "backdrop": True, "intensity": 0.35, "color": "#ff
        "sky_picture_deg": 100.0, "sky_picture_light": 0.8}
 # The rust moon's sky: the same sky, with the ringed giant to arrive at. It only shows from
 # the drop out of warp at the rust moon, so the giant is picked as that warp drops and is
-# pinned ahead, coming in as the stars settle. The grey moon's sky has nothing to arrive at.
-sky_b = dict(sky, sky_pictures={"type": "scene", "scene_id": "mf_arrivals"})
+# pinned ahead, there in full at once rather than fading in with the stars. The grey moon's
+# sky has nothing to arrive at.
+sky_b = dict(sky, sky_pictures={"type": "scene", "scene_id": "mf_arrivals"},
+             sky_picture_reveal="at_once")
 ed = [
     {"type": "scene.create", "scene_id": "mf_arrivals", "name": "Moon flight arrivals", "role": "group"},
     src("mf_arr_giant", "Ringed giant", "image", {"file": asset(ARRIVAL)}),
@@ -182,11 +208,20 @@ ed = [
 for gid, (name, path) in GROUNDS.items():
     ed.append(src(gid, name, "model", {"file": asset(path), "lighting": "scene",
                                         "casts_shadows": False, "receives_shadows": True}))
+for gid, (name, preset) in GLOBES.items():
+    path = os.path.join(HERE, "..", "ground", preset + "_globe.glb")
+    radius = mg_presets[preset]["radius_m"] - GLOBE_SINK_M
+    c = W(0.0, PAD_Y - mg_presets[preset]["radius_m"], 0.0)
+    ed += [src(gid, name, "model", {"file": asset(os.path.normpath(path)), "lighting": "scene",
+                                     "casts_shadows": False, "receives_shadows": False}),
+           {"type": "item.add", "scene_id": "mf_flight", "item_id": gid, "source_id": gid,
+            "geometry": {"center": {"x": c["x"], "y": c["y"]}, "depth_px": c["z"],
+                         "size": {"width": S * 2 * radius, "height": S * 2 * radius}}},
+           {"type": "item.set_visible", "scene_id": "mf_flight", "item_id": gid, "visible": False}]
 ed += [
     point("mf_flight", "mf_sky", (0, 0, 0), W),
-    # Tilted a little, so the giant comes in just above the rust moon's horizon in the
-    # pilot's windscreen, and stays in the chase view as the ship starts down.
-    point("mf_flight", "mf_sky_b", (0, 0, 0), W, tilt_deg=7.0),
+    # Tilted to place the ringed giant; each rust moon keyframe sets its own tilt (story.py).
+    point("mf_flight", "mf_sky_b", (0, 0, 0), W, tilt_deg=story.SKY_B_TILT_DEFAULT[0]),
     point("mf_flight", "mf_ambient", (0, 0, 0), W),
     point("mf_flight", "mf_sun_a", (0, 50, 0), W, **aim_angles(*story.SUN_A)),
     point("mf_flight", "mf_sun_b", (0, 50, 0), W, **aim_angles(*story.SUN_B)),

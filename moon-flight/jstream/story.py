@@ -31,7 +31,9 @@ def cam(eye, look, fov):
 
 
 CAMERAS = {
-    "pilot": cam(EYE, (9.0, 0.0, 0.0), 62),
+    # A little below level and 50 degrees high: the windscreen fills the view, the dash
+    # along the bottom and the overhead console only a band at the top.
+    "pilot": cam(EYE, (8.8, 0.3, 0.0), 50),
     "pilot_down": cam(EYE, (8.0, -2.2, 0.0), 62),
     "cockpit_back": cam((3.55, 0.75, 0.35), (1.2, 0.35, -0.2), 70),
     "crew_fwd": cam((-0.9, STAND, 0.25), (3.0, 0.65, 0.0), 70),
@@ -58,9 +60,10 @@ POSES = {
     "liftoff": ((0.0, 140.0, -220.0), 0.0, 10.0),
     "climb": ((0.0, 1800.0, -5200.0), 0.0, 22.0),
     "high": ((0.0, 7000.0, -16000.0), 0.0, 8.0),
-    # Out of warp well short of the rust moon's pad (the ship's nose points -z), so the
-    # arrival flies on and down to it.
-    "inbound": ((0.0, 6500.0, 32000.0), 0.0, -4.0),
+    # Out of warp 400 km out from the rust moon (radius 80 km; its centre is 80 km below
+    # the pad), short of the pad (the ship's nose points -z), so the moon is a globe below
+    # ahead and the arrival flies on and down to it.
+    "far": ((0.0, 40000.0, 400000.0), 0.0, -14.0),
     "arrive": ((0.0, 3800.0, 11000.0), 0.0, -9.0),
     "approach": ((0.0, 380.0, 1300.0), 0.0, -6.0),
     "final": ((0.0, 22.0, 70.0), 0.0, 0.0),
@@ -85,7 +88,10 @@ WORLDS = {
     "space": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": True, "mf_sun_b": False,
               "mf_sky": True, "mf_sky_b": False},
     "rust": {"mf_ground_a": False, "mf_ground_b": True, "mf_sun_a": False, "mf_sun_b": True,
-             "mf_sky": False, "mf_sky_b": True},
+             "mf_sky": False, "mf_sky_b": True, "mf_globe_b": True},
+    # The rust moon from far out: only its globe. Its ground comes in on the way down.
+    "rust_far": {"mf_ground_a": False, "mf_ground_b": False, "mf_sun_a": False, "mf_sun_b": True,
+                 "mf_sky": False, "mf_sky_b": True, "mf_globe_b": True},
 }
 
 # (keyframe ID, name, pose, world, camera, folder, hotkey)
@@ -107,7 +113,7 @@ BEATS = [
     ("mf_b_climb", "4 Climb out", "climb", "grey", "chase_wide", "mf_story", "Ctrl+Alt+Shift+Digit4"),
     ("mf_b_high", "5 Leaving the moon", "high", "grey", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit5"),
     ("mf_b_warp", "6 Warp", "high", "space", "pilot", "mf_story", "Ctrl+Alt+Shift+Digit6"),
-    ("mf_b_dropout", "6b Out of warp", "inbound", "rust", "pilot", "mf_story", None),
+    ("mf_b_dropout", "6b Out of warp", "far", "rust_far", "pilot", "mf_story", None),
     ("mf_b_arrive", "7 Arriving at the rust moon", "arrive", "rust", "chase", "mf_story", "Ctrl+Alt+Shift+Digit7"),
     ("mf_b_approach", "8 Final approach", "approach", "rust", "pilot_down", "mf_story", "Ctrl+Alt+Shift+Digit8"),
     ("mf_b_final", "9 Over the pad", "final", "rust", "under", "mf_story", "Ctrl+Alt+Shift+Digit9"),
@@ -137,6 +143,22 @@ def preset(kid):
     return "mf_flight_move" if kid in FLIGHT else "mf_glide"
 
 
+# The rust moon's sky is tilted to place the ringed giant: 7 degrees puts it just above the
+# horizon near the surface; from the drop out of warp, with the ship's nose down toward the
+# far-off globe, more tilt and a turn put it beside the globe in the windscreen. A Move
+# between the two swings it up and across as the ship comes down. (tilt, turn) degrees.
+SKY_B_TILT = {"far": (11.0, -22.0)}
+SKY_B_TILT_DEFAULT = (7.0, 0.0)
+
+
+def sky_b_geometry(pose):
+    c = W(0.0, 0.0, 0.0)
+    return {"center": {"x": c["x"], "y": c["y"]}, "depth_px": c["z"],
+            "size": {"width": 60, "height": 60},
+            "tilt_deg": SKY_B_TILT.get(pose, SKY_B_TILT_DEFAULT)[0],
+            "turn_deg": SKY_B_TILT.get(pose, SKY_B_TILT_DEFAULT)[1]}
+
+
 def keyframes(base="mf_flight"):
     out = []
     for kid, name, pose, world, view, _, _ in KEYFRAMES + CUTS:
@@ -147,6 +169,9 @@ def keyframes(base="mf_flight"):
                 {"type": "scene.set_transitions", "scene_id": kid, "transition_in": preset(kid)}]
         out += [{"type": "item.set_visible", "scene_id": kid, "item_id": item, "visible": shown}
                 for item, shown in WORLDS[world].items()]
+        if world.startswith("rust"):
+            out.append({"type": "item.set_geometry", "scene_id": kid, "item_id": "mf_sky_b",
+                        "geometry": sky_b_geometry(pose)})
     return out
 
 
@@ -191,6 +216,8 @@ def hotkeys():
                           FLY_CHANNELS):
         out.append({"type": "hotkey.set", "chord": chord, "action": _value(cid, 0.5, 1500)})
     out += [{"type": "hotkey.set", "chord": "Ctrl+Alt+KeyG", "action": _value("mf_gear", 1.0)},
+            {"type": "hotkey.set", "chord": "Ctrl+Alt+KeyT", "action": _value("mf_thrust", 1.0, 1000)},
+            {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyT", "action": _value("mf_thrust", 0.0, 1000)},
             {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyW", "action": _value("mf_warp", 1.0, 2500)},
             {"type": "hotkey.set", "chord": "Ctrl+Alt+Shift+KeyQ", "action": _value("mf_warp", 0.0, 1500)}]
     return out
@@ -204,6 +231,7 @@ CHAPTERS = [
         (0, "mf_b_landed"),
         (0, _value("mf_gear", 0.0)),
         (0, _value("mf_warp", 0.0)),
+        (0, _value("mf_thrust", 0.0)),
         (7 * SEC, "mf_v_low"),
     ],
      "The KR-417 sits on its tripod gear on a grey moon. It is one glTF model, hull and "
@@ -219,7 +247,9 @@ CHAPTERS = [
     ("liftoff", "Lift off", 16 * SEC, [
         (0, "mf_v_pilot"),
         (1 * SEC, _value("mf_gear", 1.0)),
+        (2 * SEC, _value("mf_thrust", 0.45, 1500)),
         (2 * SEC, "mf_b_hover"),
+        (6 * SEC, _value("mf_thrust", 1.0, 2000)),
         (6 * SEC, "mf_b_liftoff"),
     ],
      "Gear up, and lift off. The camera rides with the ship, so the seat stays put while "
@@ -245,6 +275,8 @@ CHAPTERS = [
         (0, "mf_b_approach"),
         (9 * SEC, "mf_b_final"),
         (17 * SEC, "mf_b_settled"),
+        (17 * SEC, _value("mf_thrust", 0.45, 3000)),
+        (22 * SEC, _value("mf_thrust", 0.0, 2000)),
     ],
      "Down through the approach, over the pad, and settled on the rust moon."),
 ]

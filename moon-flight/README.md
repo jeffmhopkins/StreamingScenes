@@ -44,11 +44,12 @@ Every ID starts with `mf_`.
 | ID | What it is |
 |---|---|
 | `mf_flight` | The 3D scene: the sky, two suns, two grounds and the ship. |
-| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model and three cabin lights (cockpit, crew cabin, cargo bay). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
+| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model, three cabin lights (cockpit, crew cabin, cargo bay) and the two engine plumes (`mf_plume_l`, `mf_plume_r`), which glow additively and follow the `mf_thrust` channel. The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
 | `mf_ground_a`, `mf_ground_b` | The grey moon and the rust moon, from [`ground/`](ground/). |
+| `mf_globe_b` | The whole rust moon as a globe, 160 km across, from [`ground/make_globe.py`](ground/make_globe.py). Its centre is where the rust ground's curve puts it, so from far out the globe is the moon, and close in the detailed ground lies over it. It sinks 60 m under the ground so the two never fight. |
 | `mf_sun_a`, `mf_sun_b` | Each moon's sun: a directional light that casts the ship's shadow. The grey moon's sun is low, so crater rims throw long shadows. |
 | `mf_sky` | The grey moon's environment backdrop: stars, galaxy, a little nebula, and the warp, which is driven by the `mf_warp` channel. It has nothing to arrive at. |
-| `mf_sky_b` | The rust moon's backdrop: the same sky, with the ringed giant to arrive at (`mf_arrivals`). It takes over as the ship drops out of warp, so the giant is placed ahead and comes in as the stars settle. It is tilted 7 degrees, which puts the giant just above the rust moon's horizon. |
+| `mf_sky_b` | The rust moon's backdrop: the same sky, with the ringed giant to arrive at (`mf_arrivals`). It takes over as the ship drops out of warp, so the giant is placed ahead, and its `sky_picture_reveal` is `at_once`, so the giant is there in full as the warp ends instead of fading in with the stars. It is tilted 7 degrees near the moon, which puts the giant just above the horizon, and 11 degrees and turned 22 degrees left at the drop out of warp, which puts the giant beside the moon rather than behind it. |
 | `mf_story` | The Moon flight show. |
 
 ### Views
@@ -81,7 +82,7 @@ glide over 2.2 s.
 | Ctrl+Alt+Shift+4 | Climb out (wide chase, 1.8 km up) |
 | Ctrl+Alt+Shift+5 | Leaving the moon (pilot) |
 | Ctrl+Alt+Shift+6 | Warp (no ground; press Ctrl+Alt+Shift+W for the streaks) |
-| (none) | Out of warp: the pilot's seat, high over the rust moon and short of its pad. The show cuts here as the warp drops. |
+| (none) | Out of warp: the pilot's seat, 400 km out with the whole rust moon ahead and the ringed giant beside it. The show cuts here as the warp drops. |
 | Ctrl+Alt+Shift+7 | Arriving at the rust moon (chase, flying forward and down) |
 | Ctrl+Alt+Shift+8 | Final approach (pilot, looking down) |
 | Ctrl+Alt+Shift+9 | Over the pad (from below) |
@@ -93,6 +94,7 @@ glide over 2.2 s.
 |---|---|
 | Ctrl+Alt+G | Gear up (plays `Gear_Retract`) |
 | Ctrl+Alt+Shift+W / Ctrl+Alt+Shift+Q | Warp in, warp out |
+| Ctrl+Alt+T / Ctrl+Alt+Shift+T | Engines on, engines off |
 | Ctrl+Alt+W / S | Step flight: forward / back 50 m |
 | Ctrl+Alt+A / D | Step flight: turn 15° left / right |
 | Ctrl+Alt+R / F | Step flight: climb / sink 20 m |
@@ -116,7 +118,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 | Lift off | Gear up, lift off and climb away |
 | Climb out | Over the craters and away until the moon is a curve below |
 | Warp | The sky streams past |
-| Arriving at the rust moon | Drop out of warp with the rust moon below and the ringed giant ahead, then fly on and down toward the pad |
+| Arriving at the rust moon | Drop out of warp 400 km out with the rust moon ahead and the ringed giant beside it, then fly in and down as the moon grows to fill the view |
 | Approach and landing | Approach, over the pad, and down |
 
 Where the show goes between a seat inside the hull and a view outside it, it cuts instead
@@ -132,6 +134,7 @@ At its end the show goes back to the first bookmark.
 | ID | Name | What it does |
 |---|---|---|
 | `mf_warp` | Sky.Warp | The sky's warp, 0 to 1. |
+| `mf_thrust` | Ship.Thrust | How bright the engine plumes are, 0 (off) to 1. The show runs them for lift-off and the approach. |
 | `mf_gear` | Ship.Gear up | The gear clip's speed: 0 holds it, 1 plays `Gear_Retract` to stowed. |
 | `mf_fly_fwd`, `mf_fly_up`, `mf_fly_turn`, `mf_fly_side` | Ship.Fly.* | Step flight. Each rests at 0.5. |
 
@@ -150,10 +153,19 @@ python3 moon-flight/ground/make_ground.py rust_moon      # one preset, into grou
 python3 moon-flight/ground/make_ground.py --all          # every preset not marked "build": false
 ```
 
+[`ground/make_globe.py`](ground/make_globe.py) makes the same body seen from far off: a
+sphere one metre across whose surface comes from the same preset (colour, plains, craters,
+roughness, metallic). Scale it to twice the preset's `radius_m` and put its centre that far
+below the pad, and it lines up with the ground, which curves on the same sphere.
+
+```sh
+python3 moon-flight/ground/make_globe.py rust_moon       # into ground/rust_moon_globe.glb
+```
+
 | Preset | Look | Built here |
 |---|---|---|
 | `grey_moon` | A large grey moon: worn hills, many craters, dark plains in the distance | yes |
-| `rust_moon` | A smaller rust-red moon: rougher hills, fresher craters, a nearer horizon | yes |
+| `rust_moon` | A smaller rust-red moon, 80 km in radius: rougher hills, fresher craters, a nearer horizon | yes |
 | `dark_asteroid` | A small dark asteroid: a steeply curving horizon, a faint sheen | no |
 | `ice_moon` | A pale, smoother, shinier icy moon with blue-grey plains | no |
 
@@ -172,7 +184,9 @@ them live, JStream would need to let a model's own materials take those settings
 ## Limits
 
 The story's keyframe Moves fly the ship over the ground, so they need a JStream build that
-draws the models of a Move in depth against each other. An older build draws each model of
+draws the models of a Move in depth against each other. The giant showing in full as the
+warp ends needs a build with the sky's `sky_picture_reveal` setting; an older one fades it
+in with the stars. An older build draws each model of
 a Move in its own layer with no depth test against the others, and the moon can show in
 front of the ship until the Move ends.
 
@@ -211,4 +225,6 @@ model's texture slots (`screen_center` and the rest; see the
 | `jstream/stills.py`, `jstream/show_frames.py` | Captures |
 | `ground/make_ground.py`, `ground/presets.json` | The ground generator and its presets |
 | `ground/grey_moon.glb`, `ground/rust_moon.glb` | The two grounds the scene uses |
+| `ground/make_globe.py`, `ground/rust_moon_globe.glb` | The globe generator (a whole moon from a ground preset) and the rust moon's globe |
+| `plume/make_plume.py`, `plume/plume.glb` | The engine plume generator and its model |
 | `stills/` | Stills and the preview video, rendered with JStream on software Vulkan (lavapipe) |

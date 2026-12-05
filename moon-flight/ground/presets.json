@@ -29,7 +29,7 @@
     "about": "A smaller rust-red moon: rougher hills, fewer and fresher craters, a nearer horizon.",
     "base": "grey_moon",
     "seed": 2209,
-    "radius_m": 300000,
+    "radius_m": 80000,
     "relief_m": 60,
     "hill_scale_m": 1800,
     "craters": 8,

@@ -26,6 +26,9 @@ def main(out, only):
     for kid, name, *_ in story.KEYFRAMES:
         if only and kid not in only:
             continue
+        # The engines burn in the beats that fly.
+        thrust = 1.0 if kid in story.FLIGHT or kid == "mf_b_dropout" else 0.45 if kid == "mf_b_hover" else 0.0
+        op({"type": "channel.set_value", "channel_id": "mf_thrust", "value": thrust})
         op({"type": "scene.switch", "scene_id": kid, "preset_id": "mf_cut"})
         time.sleep(WAIT)
         path = os.path.join(out, kid + ".png")
