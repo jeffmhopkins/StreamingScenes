@@ -89,7 +89,8 @@ def sphere():
     for j in range(RINGS):
         for i in range(SEGMENTS):
             a, b = j * w + i, j * w + i + 1
-            idx += [a, b, a + w, b, b + w, a + w]
+            # Counter-clockwise seen from outside, so the outside is the front face.
+            idx += [a, a + w, b, b, a + w, b + w]
     return (np.array(pos, np.float32), np.array(nrm, np.float32), np.array(uv, np.float32),
             np.array(idx, np.uint32))
 
