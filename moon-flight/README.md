@@ -44,7 +44,7 @@ Every ID starts with `mf_`.
 | ID | What it is |
 |---|---|
 | `mf_flight` | The 3D scene: the sky, two suns, two grounds and the ship. |
-| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model, three cabin lights (cockpit, crew cabin, cargo bay) the two engine plumes (`mf_plume_l`, `mf_plume_r`), which glow additively and follow the `mf_thrust` channel, and `mf_pillar_fill`, which closes a gap the model leaves down each windscreen pillar (see [`ship/make_pillar_fill.py`](ship/make_pillar_fill.py)). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
+| `mf_ship` | A 3D group that shares the scene's space. It holds the ship model twice, one shown at a time: `mf_ship_model` raises the gear (`Gear_Retract`) and `mf_ship_land` lowers it (`Gear_Extend`), each played from its start when its source restarts (the gear timelines, below). It also holds three cabin lights (cockpit, crew cabin, cargo bay), a belly glow under the hull that follows the throttle, the KR-417's own exhaust from [`kr417-ship`](../kr417-ship/README.md#throttle-behaviour): four plume-length tiers (`mf_plume_t025` to `mf_plume_t100`), the wing ion banks (`mf_plume_ion`) and six RCS jet groups (`mf_rcs_*`), all additive, and `mf_pillar_fill`, which closes a gap the model leaves down each windscreen pillar (see [`ship/make_pillar_fill.py`](ship/make_pillar_fill.py)). The scene's camera **rides with it** (its camera anchor), so every view is a seat in or around the ship and moves with the ship. |
 | `mf_ground_a`, `mf_ground_b` | The grey moon and the rust moon, from [`ground/`](ground/). |
 | `mf_globe_b` | The whole rust moon as a globe, 160 km across, from [`ground/make_globe.py`](ground/make_globe.py). Its centre is where the rust ground's curve puts it, so the globe from far out and the ground close in are the same moon. The ground only reaches 40 km from the pad, so the show never flies from one to the other: it shows the globe from far out and cuts to the ground from a few km up, where the ground reaches past the horizon, and hides the globe there. |
 | `mf_sun_a`, `mf_sun_b` | Each moon's sun: a directional light that casts the ship's shadow. The grey moon's sun is low, so crater rims throw long shadows. |
@@ -95,7 +95,8 @@ glide over 2.2 s.
 
 | Hotkey | What it does |
 |---|---|
-| Ctrl+Alt+G | Gear up (plays `Gear_Retract`) |
+| Ctrl+Alt+G | Gear up (plays the `mf_gear_up` timeline) |
+| Ctrl+Alt+Shift+G | Gear down (plays the `mf_gear_down` timeline) |
 | Ctrl+Alt+Shift+W / Ctrl+Alt+Shift+Q | Warp in, warp out |
 | Ctrl+Alt+T / Ctrl+Alt+Shift+T | Engines on, engines off |
 | Ctrl+Alt+W / S | Step flight: forward / back 50 m |
@@ -112,7 +113,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 
 ### The show
 
-**Moon flight** runs for 2:15 and has seven pausing bookmarks:
+**Moon flight** runs for 2:20 and has seven pausing bookmarks:
 
 | Bookmark | What happens |
 |---|---|
@@ -122,7 +123,7 @@ ship's heading. For free looking around, inside or out, use the editor's **Fly**
 | Climb out | Over the craters and away until the moon is a curve below |
 | Warp | The sky streams past |
 | Arriving at the rust moon | Drop out of warp 400 km out with the rust moon ahead and the ringed giant beside it, and close on it. Then cut to 4 km over its ground and come down |
-| Approach and landing | Approach, over the pad, and down |
+| Approach and landing | Approach. Then from under the ship, looking up as the gear comes down over the pad, and from the side as it touches down on its gear |
 
 Where the show goes between a seat inside the hull and a view outside it, it cuts instead
 of gliding, so the camera never flies through the hull: it cuts to the new view with the
@@ -132,13 +133,27 @@ so pressing an outside view from a seat inside glides the camera out through the
 
 At its end the show goes back to the first bookmark.
 
+### Gear timelines
+
+The gear goes up or down by two timelines in `mf_flight`, which the show's cues and the
+gear hotkeys play. `mf_gear_up` restarts `mf_ship_model`'s source and sets Ship.Gear down
+to 0; `mf_gear_down` restarts `mf_ship_land`'s source and sets it to 1. Each item's clip
+plays once from the restart and holds at its end. A source setting can't be driven by a
+channel, so the two clips are two items. Both stay drawn, the hidden one faded out by the
+channel, so a restart reaches the one about to show. Playing a model's clip again on
+`source.restart` needs a JStream with
+[JStream PR 2170](https://github.com/jeffmhopkins/JStream/pull/2170); an older one holds
+each item at its clip's end, so the gear never moves.
+
 ### Channels
 
 | ID | Name | What it does |
 |---|---|---|
 | `mf_warp` | Sky.Warp | The sky's warp, 0 to 1. |
-| `mf_thrust` | Ship.Thrust | How bright the engine plumes are, 0 (off) to 1. The show runs them for lift-off and the approach. |
-| `mf_gear` | Ship.Gear up | The gear clip's speed: 0 holds it, 1 plays `Gear_Retract` to stowed. |
+| `mf_thrust` | Ship.Thrust | The throttle, 0 (off) to 1, as `kr417-ship`'s Thrusters.Amount. It scales the hull's engine and thruster glows and the plumes' brightness, and picks the plume length. The show runs it at 45% for lift-off and the approach and 100% in flight. |
+| `mf_thr_tier1`–`mf_thr_tier4`, `mf_thr_ion` | Ship.Thrust.* | Follow `mf_thrust`; don't set them. Each fades in one plume-length tier, and the ion banks light only at full throttle. |
+| `mf_rcs_pitch_pos` and the other five `mf_rcs_*` | Ship.RCS.* | Fire one RCS jet group, 0 to 1. The show doesn't use them. |
+| `mf_gear_down` | Ship.Gear down | Which ship item shows: 0 the one that raises the gear, 1 the one that lowers it. The gear timelines set it. |
 | `mf_fly_fwd`, `mf_fly_up`, `mf_fly_turn`, `mf_fly_side` | Ship.Fly.* | Step flight. Each rests at 0.5. |
 
 ## The ground
@@ -205,13 +220,10 @@ general engine feature rather than something specific to this scene.
   (walk mode, vehicle mode, interactables) covers what's needed: walk mode with
   collision against model meshes for the cabin, and vehicle mode with free-flight handling
   to fly the `mf_ship` group with the camera in the seat.
-- **Gear down again.** A model source plays one named clip, and a show cue or hotkey can't
-  change which clip. The ship starts with `Gear_Retract` held at its first frame (gear
-  down) and plays it on lift-off, but nothing can play `Gear_Extend` for the landing. So the
-  ship settles on its belly on the rust moon. The same limit stops the ramp, roof hatch and
-  cockpit door clips from playing alongside the gear. This needs a way to play a model's
-  clips from actions or channels: a channel that sets a clip's position, or several clips
-  at once.
+- **Two clips on one model.** A model source plays one named clip, and a cue or hotkey
+  can't change which, so the gear's two clips are two copies of the ship (above). The ramp,
+  roof hatch and cockpit door clips would each need a copy too. This needs a way to play
+  several of a model's clips, or to pick the clip from an action.
 - **Live roughness and metallic on a file's materials.** A model's Roughness and
   Metallic settings only apply to built-in shapes. A file's materials keep their own values.
 - **Step flight moves along the scene's axes**, not the ship's heading, because a motion
@@ -232,6 +244,6 @@ model's texture slots (`screen_center` and the rest; see the
 | `ground/make_ground.py`, `ground/presets.json` | The ground generator and its presets |
 | `ground/grey_moon.glb`, `ground/rust_moon.glb` | The two grounds the scene uses |
 | `ground/make_globe.py`, `ground/rust_moon_globe.glb` | The globe generator (a whole moon from a ground preset) and the rust moon's globe |
-| `plume/make_plume.py`, `plume/plume.glb` | The engine plume generator and its model |
+| `../kr417-ship/models/` | The plume, ion bank and RCS models the ship uses (not copied here) |
 | `ship/make_pillar_fill.py`, `ship/pillar_fill.glb` | The windscreen pillar fill: dark strips that close the gap the model leaves down each pillar, seen from the pilot's seat |
 | `stills/` | Stills and the preview video, rendered with JStream on software Vulkan (lavapipe) |

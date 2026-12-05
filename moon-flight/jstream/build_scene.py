@@ -56,11 +56,18 @@ ARRIVAL = os.path.join(ROOT, "cockpit-3d", "daw", "arrivals", "ringed_giant.png"
 GLOBES = {"mf_globe_b": ("Rust moon (globe)", "rust_moon")}
 GLOBE_SINK_M = 60.0
 # The main engines' exhaust (../plume/make_plume.py): along -x from each nozzle.
-PLUME = os.path.normpath(os.path.join(HERE, "..", "plume", "plume.glb"))
+# The KR-417's own engine plumes, ion banks and RCS jets (kr417-ship/README.md), in the
+# same frame and scale as the ship.
+KR_MODELS = os.path.normpath(os.path.join(HERE, "..", "..", "kr417-ship", "models"))
+# Throttle: the plume of each length tier and the channel that fades it in.
+PLUME_TIERS = [("mf_plume_t025", "plume_t025_nodiamond.glb", "mf_thr_tier1", "25%"),
+               ("mf_plume_t050", "plume_t050_nodiamond.glb", "mf_thr_tier2", "50%"),
+               ("mf_plume_t075", "plume_t075_nodiamond.glb", "mf_thr_tier3", "75%"),
+               ("mf_plume_t100", "plume_t100_nodiamond.glb", "mf_thr_tier4", "100%")]
+ION = ("mf_plume_ion", "plume_ion_nodiamond.glb", "mf_thr_ion")
+RCS = ["pitch_pos", "pitch_neg", "yaw_pos", "yaw_neg", "roll_pos", "roll_neg"]
 # Dark strips that close the gap the model leaves down each windscreen pillar.
 PILLAR_FILL = os.path.normpath(os.path.join(HERE, "..", "ship", "pillar_fill.glb"))
-# The two main engine nozzles on the ship's stern, metres in the ship's space.
-NOZZLES = {"mf_plume_l": (-6.92, 0.47, -0.46), "mf_plume_r": (-6.92, 0.47, 0.46)}
 # Where the landing pad is below the ship's origin: the gear's pads (kr417-interior README).
 PAD_Y = -2.4363
 
@@ -153,13 +160,30 @@ def chan(cid, name, default, rise_fall_ms=0):
         "rise_ms": rise_fall_ms, "fall_ms": rise_fall_ms}}
 
 
-def drive(mid, channel, prop, at0, at1, smoothing=0, source_param=None):
+def drive(mid, channel, prop, at0, at1, smoothing=0, source_param=None, material=None):
     m = {"modifier_id": mid, "property": prop, "enabled": True, "clock": "engine",
          "kind": "channel", "channel_id": channel, "smoothing_ms": smoothing, "curve": "linear",
          "from": at0, "to": at1}
     if source_param:
         m["source"] = {"param": source_param}
+        if material:
+            m["source"]["material"] = material
     return m
+
+
+def glow(mid, channel, material, smoothing=60):
+    """A material's glow following `channel`: off at 0, the file's strength at 1 (an emissive
+    strength modifier adds to a rest of 1; kr417-ship/README.md)."""
+    return drive(mid, channel, "source", -1.0, 0.0, smoothing, "emissive_strength", material)
+
+
+def follower(cid, name, default, inputs, combine="latest"):
+    """A channel that follows Ship.Thrust: each input maps the throttle 0..1 linearly from
+    `from` to `to`, combined by `combine` (kr417-ship's thr_tier and thr_ion channels)."""
+    return {"type": "channel.set", "channel": {
+        "channel_id": cid, "name": name, "default": default, "combine": combine,
+        "inputs": [{"kind": "channel", "channel_id": "mf_thrust", "from": a, "to": b,
+                    "curve": "linear", "smoothing_ms": 0} for a, b in inputs]}}
 
 
 init()
@@ -168,11 +192,22 @@ must(op({"type": "canvas.set_size", "width": 1920, "height": 1080}), "canvas")
 # ---- channels ----
 must(batch([
     chan("mf_warp", "Sky.Warp", 0.0),
-    # The gear plays `Gear_Retract`: held at its start (gear down) at 0, played to its end
-    # (stowed) at 1. See the README's limits.
-    chan("mf_gear", "Ship.Gear up", 0.0),
-    # The main engines' plumes: 0 off, 1 full.
+    # The throttle, as kr417-ship's Thrusters.Amount: 0 off, 1 full. It scales the engine
+    # glows and picks the plume length; the ion banks light only at full.
+    # Which of the ship's two items shows (below): 0 the one that raises the gear, 1 the one
+    # that lowers it.
+    chan("mf_gear_down", "Ship.Gear down", 1.0),
     chan("mf_thrust", "Ship.Thrust", 0.0),
+    follower("mf_thr_tier1", "Ship.Thrust.Plume 25%", 0.0, [(0.0, 4.0), (2.0, -2.0)], "min"),
+    follower("mf_thr_tier2", "Ship.Thrust.Plume 50%", 0.0, [(-1.0, 3.0), (3.0, -1.0)], "min"),
+    follower("mf_thr_tier3", "Ship.Thrust.Plume 75%", 0.0, [(-2.0, 2.0), (4.0, 0.0)], "min"),
+    follower("mf_thr_tier4", "Ship.Thrust.Plume 100%", 0.0, [(-3.0, 1.0)]),
+    follower("mf_thr_ion", "Ship.Thrust.Ion banks", 0.0, [(-9.0, 1.0)]),
+] + [
+    # The RCS jets, one channel a group: 0 off, 1 firing.
+    chan(f"mf_rcs_{g}", "Ship.RCS." + g.replace("_pos", " +").replace("_neg", " -"), 0.0)
+    for g in RCS
+] + [
     # Step flight: each rests in the middle (0.5), a nudge moves it a step.
     chan("mf_fly_fwd", "Ship.Fly.Forward", 0.5),
     chan("mf_fly_up", "Ship.Fly.Climb", 0.5),
@@ -181,8 +216,23 @@ must(batch([
 ], "channels"), "channels")
 
 # ---- the ship: a group that shares its scene's space ----
+# The ship is two items of the same model, one shown at a time: one plays `Gear_Retract`
+# and one `Gear_Extend`, each once and held at its end, from when its source restarts. A
+# source setting can't be driven, so the gear goes up or down by showing the other item and
+# restarting its source (the gear timelines, story.py). Both stay in the program, faded out
+# by Ship.Gear down rather than hidden, so a restart reaches the one about to show.
 ship_settings = {"file": asset(SHIP), "lighting": "scene", "animation": "Gear_Retract",
-                 "animation_loop": False, "animation_speed": 0.0, "reflections": True}
+                 "animation_loop": False, "animation_speed": 1.0, "reflections": True}
+land_settings = dict(ship_settings, animation="Gear_Extend")
+
+
+def hull_glows():
+    """The engine, thruster and ion glows on the hull, following the throttle."""
+    return [glow("thr_engine", "mf_thrust", "kr_engine_glow"),
+            glow("thr_rcs", "mf_thrust", "kr_thruster_glow"),
+            glow("thr_ion", "mf_thr_ion", "kr_ion_glow")]
+
+
 lights = [
     # (id, name, settings, where in the ship, metres)
     ("mf_l_cockpit", "Cockpit light", {"type": "point", "color": "#ffd9a8", "intensity": 1.6,
@@ -191,6 +241,10 @@ lights = [
                                        "range_px": S * 4.5}, (-0.2, 0.9, 0.0)),
     ("mf_l_cargo", "Cargo bay light", {"type": "point", "color": "#d6e4ff", "intensity": 1.4,
                                        "range_px": S * 5.0}, (-2.6, 0.7, 0.0)),
+    # Under the belly: the engines' glow thrown back up on it and the gear, by the throttle
+    # (off at 0, below).
+    ("mf_l_belly", "Belly glow", {"type": "point", "color": "#c4d8ff", "intensity": 0.0,
+                                  "range_px": S * 9.0}, (-0.5, -4.5, 0.0)),
 ]
 ed = [
     {"type": "scene.create", "scene_id": "mf_ship", "name": "KR-417 (moon flight)", "role": "group"},
@@ -199,23 +253,49 @@ ed = [
     {"type": "item.add", "scene_id": "mf_ship", "item_id": "mf_ship_model", "source_id": "mf_ship_model",
      "geometry": model_geometry(SHIP, gp)},
     {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": "mf_ship_model", "motion": [
-        drive("gear", "mf_gear", "source", 0.0, 1.0, source_param="animation_speed")]},
+        drive("gear_way", "mf_gear_down", "opacity", 0.0, -1.0)] + hull_glows()},
+    # The same ship with its gear coming down, shown first: its gear is down.
+    src("mf_ship_land", "KR-417 ship and interior, gear down", "model", land_settings),
+    {"type": "item.add", "scene_id": "mf_ship", "item_id": "mf_ship_land", "source_id": "mf_ship_land",
+     "geometry": model_geometry(SHIP, gp)},
+    {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": "mf_ship_land", "motion": [
+        drive("gear_way", "mf_gear_down", "opacity", -1.0, 0.0)] + hull_glows()},
     # The windscreen pillars' gap filled, in the model's own frame.
     src("mf_pillar_fill", "Windscreen pillar fill", "model", {"file": asset(PILLAR_FILL), "lighting": "scene",
                                                               "casts_shadows": False}),
     {"type": "item.add", "scene_id": "mf_ship", "item_id": "mf_pillar_fill",
      "source_id": "mf_pillar_fill", "geometry": model_geometry(PILLAR_FILL, gp)},
-    # The engines' plumes, added on top of what is behind them; Ship.Thrust fades them.
-    src("mf_plume", "Engine plume", "model", {"file": asset(PLUME), "lighting": "unlit",
-                                               "casts_shadows": False, "receives_shadows": False}),
 ]
-for pid, nozzle in NOZZLES.items():
-    ed += [{"type": "item.add", "scene_id": "mf_ship", "item_id": pid, "source_id": "mf_plume",
-            "geometry": model_geometry(PLUME, gp, nozzle), "blend": "additive"},
-           {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": pid, "motion": [
-               drive("thrust", "mf_thrust", "opacity", -1.0, 0.0, smoothing=60)]}]
+
+
+def exhaust(iid, name, filename, motion):
+    """One of the KR-417's exhaust models, where the ship is, added on top (additive)."""
+    path = os.path.join(KR_MODELS, filename)
+    return [src(iid, name, "model", {"file": asset(path), "lighting": "scene",
+                                     "casts_shadows": False, "receives_shadows": False}),
+            {"type": "item.add", "scene_id": "mf_ship", "item_id": iid, "source_id": iid,
+             "geometry": model_geometry(path, gp), "blend": "additive"},
+            {"type": "item.set_motion", "scene_id": "mf_ship", "item_id": iid, "motion": motion}]
+
+
+# The engines' plumes: one length tier at a time, by the throttle, each brighter with it.
+for iid, filename, tier, label in PLUME_TIERS:
+    ed += exhaust(iid, f"KR-417 plumes, {label} length", filename, [
+        glow("plume_eng", "mf_thrust", "kr_engine_plume"),
+        glow("plume_rcs", "mf_thrust", "kr_thruster_plume"),
+        drive("tier_fade", tier, "opacity", -1.0, 0.0, smoothing=60)])
+ed += exhaust(ION[0], "KR-417 ion bank plumes", ION[1], [
+    glow("ion_plume", ION[2], "kr_engine_plume"),
+    drive("ion_fade", ION[2], "opacity", -1.0, 0.0, smoothing=60)])
+for g in RCS:
+    ed += exhaust(f"mf_rcs_{g}", f"KR-417 RCS {g} jets", f"rcs_{g}_nodiamond.glb", [
+        glow("rcs_plume", f"mf_rcs_{g}", "kr_thruster_plume", 40),
+        glow("rcs_glow", f"mf_rcs_{g}", "rcs_glow", 40),
+        drive("rcs_fade", f"mf_rcs_{g}", "opacity", -1.0, 0.0, smoothing=40)])
 for lid, name, settings, at in lights:
     ed += [src(lid, name, "light", settings), point("mf_ship", lid, at, gp)]
+ed.append({"type": "item.set_motion", "scene_id": "mf_ship", "item_id": "mf_l_belly", "motion": [
+    drive("belly", "mf_thrust", "source", 0.0, 9.0, 200, "intensity")]})
 must(batch(ed, "ship"), "ship")
 
 # ---- the flight scene ----
@@ -316,6 +396,7 @@ must(batch(story.keyframes(), "keyframes"), "keyframes")
 text, ok = batch(story.filing(), "folders")
 if not ok:
     print("no scene folders in this JStream: the keyframes are left unfiled", file=sys.stderr)
+must(batch(story.gear_timelines(), "gear"), "gear")
 must(batch(story.hotkeys(), "hotkeys"), "hotkeys")
 must(batch([{"type": "show.set", "show": story.SHOW}], "show"), "show")
 print(f"built: {len(story.KEYFRAMES)} keyframes, show {story.LENGTH_MS / 1000:.0f} s, "
